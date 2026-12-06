@@ -18,14 +18,17 @@ function scoreline(game: Game): string {
   return `${side(game.away)} · ${side(game.home)}`
 }
 
+const matchup = (game: Game) => `${game.away.abbreviation} @ ${game.home.abbreviation}`
+
 /** A live game leads with its score and trails its clock; a final leads with
  *  the result label (`Final/10` carries extra innings) the way `FinalReport`
- *  heads its own strip; a game still to come is its matchup and start time. */
-function entryText(game: Game): string {
+ *  heads its own strip; a game still to come is its matchup and start time.
+ *  A game with its scores hidden is its matchup and whether it's on or over —
+ *  a plain `Final`, since extra innings say how close it was. */
+function entryText(game: Game, hidden: boolean): string {
+  if (game.state === 'upcoming') return `${matchup(game)} · ${formatUpcomingTime(game.startTime)}`
+  if (hidden) return game.state === 'final' ? `Final · ${matchup(game)}` : `${matchup(game)} · Live`
   if (game.state === 'final') return `${game.periodLabel ?? 'Final'} · ${scoreline(game)}`
-  if (game.state === 'upcoming') {
-    return `${game.away.abbreviation} @ ${game.home.abbreviation} · ${formatUpcomingTime(game.startTime)}`
-  }
   return game.periodLabel ? `${scoreline(game)} · ${game.periodLabel}` : scoreline(game)
 }
 
@@ -50,9 +53,12 @@ function entryText(game: Game): string {
 export function AlsoToday({
   summaries,
   shownIds,
+  hiddenIds,
 }: {
   summaries: Game[]
   shownIds: ReadonlySet<string>
+  /** Games whose scores are hidden (no spoilers). */
+  hiddenIds: ReadonlySet<string>
 }) {
   const others = summaries.filter((g) => !shownIds.has(g.id))
   if (others.length === 0) return null
@@ -86,7 +92,7 @@ export function AlsoToday({
                 color: game.state === 'live' ? 'var(--ink)' : 'var(--ink-muted)',
               }}
             >
-              {entryText(game)}
+              {entryText(game, hiddenIds.has(game.id))}
             </span>
           </li>
         ))}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { SportsColumn } from './SportsColumn'
 import type { GamesResponse, GameState } from '@/integrations/sports'
 
@@ -446,5 +446,95 @@ describe('fitting summaries to the column', () => {
 
     expect(summary(container, 'mlb')).toHaveAttribute('aria-hidden', 'true')
     expect(summary(container, 'nfl')).not.toHaveAttribute('aria-hidden')
+  })
+})
+
+/** Brian, 2026-12-06: a per-game toggle on Home that keeps a game's score off
+ *  the wall until it's turned back off — for a game being saved for later. */
+describe('no spoilers', () => {
+  const onToggleSpoilers = vi.fn()
+  const finished = game('final', {
+    id: 'yesterday',
+    startTime: '2026-08-09T20:10:00Z',
+    headline: 'Dodgers walk it off',
+  })
+
+  beforeEach(() => {
+    onToggleSpoilers.mockClear()
+    useSportsPreview.mockReturnValue({ data: { summary: 'Should be a good one.' } })
+    useSportsFinalRecap.mockReturnValue({
+      data: { summary: 'LAD won it in the ninth.' },
+      isLoading: false,
+      error: null,
+    })
+  })
+
+  const renderColumn = (games: GamesResponse['games'], hidden: string[] = []) =>
+    render(
+      <SportsColumn
+        data={{ games, hasLive: games.some((g) => g.state === 'live'), unavailableLeagues: [] }}
+        isLoading={false}
+        hiddenIds={new Set(hidden)}
+        onToggleSpoilers={onToggleSpoilers}
+      />,
+    )
+
+  it('offers a toggle on every game summary', () => {
+    stubLayout({ column: 900, blocks: { g1: 400, next: 200, yesterday: 120 } })
+    renderColumn([game('live'), game('upcoming', { id: 'next' }), finished])
+    expect(screen.getAllByRole('button', { name: /hide score/i })).toHaveLength(3)
+  })
+
+  it('reports which game was toggled', () => {
+    renderColumn([game('live')])
+    fireEvent.click(screen.getByRole('button', { name: /hide score/i }))
+    expect(onToggleSpoilers).toHaveBeenCalledWith('g1')
+  })
+
+  it('keeps a hidden live game to its matchup: no score, plays or headline', () => {
+    renderColumn([game('live', { headline: 'Ohtani homers twice' })], ['g1'])
+    const column = screen.getByTestId('sports-column')
+    expect(column).toHaveTextContent(/LAD/)
+    expect(column).toHaveTextContent(/MIL/)
+    expect(column).toHaveTextContent(/live/i)
+    expect(column).not.toHaveTextContent('4')
+    expect(column).not.toHaveTextContent('3')
+    expect(column).not.toHaveTextContent(/Ohtani/)
+    // The inning says how the game is going as surely as the score does.
+    expect(column).not.toHaveTextContent(/BOT 7/)
+    expect(screen.getByRole('button', { name: /show score/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('keeps a hidden final to its matchup: no result, record or recap', () => {
+    renderColumn([finished], ['yesterday'])
+    const column = screen.getByTestId('sports-column')
+    expect(column).toHaveTextContent(/Final/)
+    expect(column).toHaveTextContent(/LAD/)
+    expect(column).not.toHaveTextContent('4')
+    expect(column).not.toHaveTextContent(/31-19/)
+    expect(column).not.toHaveTextContent(/ninth/)
+    expect(column).not.toHaveTextContent(/walk it off/)
+  })
+
+  it('still previews a hidden game that has not started, with the toggle showing it is set', () => {
+    renderColumn([game('upcoming')], ['g1'])
+    expect(screen.getByText('Should be a good one.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /show score/i })).toBeInTheDocument()
+  })
+
+  it('leaves the score out of the strip for a hidden game', () => {
+    stubLayout({ column: 800, blocks: { g1: 790, yesterday: 120 } })
+    renderColumn([game('live'), finished], ['yesterday'])
+    const strip = screen.getByTestId('also-today')
+    expect(strip).toHaveTextContent('LAD @ MIL')
+    expect(strip).not.toHaveTextContent(/\d/)
+  })
+
+  it('shows everything again once the toggle is off', () => {
+    renderColumn([game('live')])
+    expect(screen.getByText('4')).toBeInTheDocument()
   })
 })

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { formatFinalDate, useSportsFinalRecap } from '@/integrations/sports'
 import type { Game } from '@/integrations/sports'
 import { Kicker } from '@/themes/broadsheet/ui/Kicker'
@@ -31,7 +32,7 @@ function Side({ team, side }: { team: Game['home']; side: 'home' | 'away' }) {
  * The score line renders in every recap state, so a slow or broken LLM never
  * costs you the actual result.
  */
-export function FinalReport({ game }: { game: Game }) {
+export function FinalReport({ game, aside }: { game: Game; aside?: ReactNode }) {
   // Pending and failure both say so, rather than the strip going quiet — see
   // `aiSummaryText` for why, and for the empty-summary rule it shares with
   // `PregameBlock`'s preview.
@@ -42,7 +43,10 @@ export function FinalReport({ game }: { game: Game }) {
 
   return (
     <div className="pt-2.5 mt-4" style={{ borderTop: '1px solid var(--rule)' }}>
-      <Kicker color="var(--ink-muted)">Final · {formatFinalDate(game.startTime)}</Kicker>
+      <div className="flex items-center justify-between gap-2">
+        <Kicker color="var(--ink-muted)">Final · {formatFinalDate(game.startTime)}</Kicker>
+        {aside}
+      </div>
       <div
         className="mt-1.5"
         style={{ fontFamily: 'var(--font-display)', fontSize: 17, letterSpacing: '-0.01em' }}

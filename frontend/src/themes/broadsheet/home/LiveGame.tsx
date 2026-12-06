@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Game, GameTeam, LinescoreEntry, MlbSituationData, Play } from '@/integrations/sports'
 import { Kicker } from '@/themes/broadsheet/ui/Kicker'
 import { TeamCap } from '@/themes/broadsheet/ui/TeamCap'
@@ -322,7 +323,7 @@ function PlayLine({ play, accent }: { play: Play; accent?: boolean }) {
  * feed (`situation`, `liveDetail`, `linescores`, `hits`/`errors`) — each
  * section guards its own data and renders nothing rather than throwing.
  */
-export function LiveGame({ game }: { game: Game }) {
+export function LiveGame({ game, aside }: { game: Game; aside?: ReactNode }) {
   const mlbSituation = game.situation?.type === 'mlb' ? game.situation : null
   const detail = game.liveDetail
   // Matchup, plays and the scoring recap are baseball-only; other sports'
@@ -355,6 +356,7 @@ export function LiveGame({ game }: { game: Game }) {
           {game.broadcast ? ` · ${game.broadcast}` : ''}
         </Kicker>
         <span className="flex-1" style={{ height: 1, background: 'var(--rule)' }} />
+        {aside}
       </div>
 
       {game.headline && (
