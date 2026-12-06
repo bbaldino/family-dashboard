@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/bbaldino/family-dashboard/compare/v0.24.0...v0.25.0) (2026-12-06)
+
+
+### Features
+
+* **home:** a no-spoilers toggle on each game ([57f376e](https://github.com/bbaldino/family-dashboard/commit/57f376ee86f75ea4b274a04ac2119831cdbf1df7))
+
 ## [0.24.0](https://github.com/bbaldino/family-dashboard/compare/v0.23.1...v0.24.0) (2026-11-04)
 
 
