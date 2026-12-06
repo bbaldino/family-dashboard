@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useSportsPreview, formatUpcomingTime } from '@/integrations/sports'
 import type { Game, GameAthlete } from '@/integrations/sports'
 import { Kicker } from '@/themes/broadsheet/ui/Kicker'
@@ -79,7 +80,7 @@ function TeamSide({
  * for live/final games (the backend never fetches a summary for an
  * upcoming one), so probable pitchers come from `game.athletes` instead.
  */
-export function PregameBlock({ game }: { game: Game }) {
+export function PregameBlock({ game, aside }: { game: Game; aside?: ReactNode }) {
   // Pending and failure both say so, the same way the final report's recap
   // does — a preview that silently never turns up is indistinguishable from
   // one nobody asked for. See `aiSummaryText`.
@@ -96,6 +97,7 @@ export function PregameBlock({ game }: { game: Game }) {
           {game.broadcast ? ` · ${game.broadcast}` : ''}
         </Kicker>
         <span className="flex-1" style={{ height: 1, background: 'var(--rule)' }} />
+        {aside}
       </div>
       <h2
         className="m-0"

@@ -5,6 +5,7 @@ import { useSportsGames, formatUpcomingTime } from '@/integrations/sports'
 import { Masthead } from '@/themes/broadsheet/home/Masthead'
 import { ScheduleColumn } from '@/themes/broadsheet/home/ScheduleColumn'
 import { SportsColumn } from '@/themes/broadsheet/home/SportsColumn'
+import { useSpoilerFree } from '@/themes/broadsheet/home/useSpoilerFree'
 import { pickFeaturedGame } from '@/themes/broadsheet/home/featured-game'
 import { HouseholdColumn } from '@/themes/broadsheet/home/HouseholdColumn'
 import { WeatherStrip } from '@/themes/broadsheet/home/WeatherStrip'
@@ -77,8 +78,16 @@ export function Home() {
   // with what the sports column actually renders underneath them.
   const games = sportsData?.games ?? []
   const featuredGame = pickFeaturedGame(games)
+  const { hiddenIds, toggle: toggleSpoilers } = useSpoilerFree(games)
+  // A live game with its scores hidden is cut down to its matchup, so it
+  // doesn't get the wide live column — the pregame widths suit it. The
+  // standfirst still says the game is on: that it's on is no spoiler.
   const sportsState: 'live' | 'pregame' | 'none' =
-    featuredGame?.state === 'live' ? 'live' : featuredGame ? 'pregame' : 'none'
+    featuredGame?.state === 'live' && !hiddenIds.has(featuredGame.id)
+      ? 'live'
+      : featuredGame
+        ? 'pregame'
+        : 'none'
   const standfirstSports: StandfirstSports =
     featuredGame == null
       ? { state: 'none' }
@@ -169,7 +178,12 @@ export function Home() {
           className="min-h-0 overflow-hidden"
           style={{ padding: '0 24px', borderRight: '1px solid var(--rule)' }}
         >
-          <SportsColumn data={sportsData} isLoading={sportsLoading} />
+          <SportsColumn
+            data={sportsData}
+            isLoading={sportsLoading}
+            hiddenIds={hiddenIds}
+            onToggleSpoilers={toggleSpoilers}
+          />
         </div>
         <div className="min-h-0 overflow-hidden" style={{ padding: '0 20px 0 24px' }}>
           <HouseholdColumn />

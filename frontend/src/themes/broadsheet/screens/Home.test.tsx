@@ -50,6 +50,9 @@ vi.mock('@/integrations/sports', async () => {
     ...degraded,
   }
 })
+// The no-spoilers list lives in `/api/config`; the tests set it directly.
+const spoilerFree = vi.hoisted(() => ({ hiddenIds: new Set<string>(), toggle: () => {} }))
+vi.mock('@/themes/broadsheet/home/useSpoilerFree', () => ({ useSpoilerFree: () => spoilerFree }))
 vi.mock('@/integrations/countdowns', () => ({
   useCountdowns: () => ({ data: null, isLoading: false, error: null, refetch: vi.fn() }),
 }))
@@ -103,6 +106,7 @@ describe('broadsheet Home', () => {
   beforeEach(() => {
     useSportsGames.mockClear()
     useSportsGames.mockReturnValue({ data: undefined, isLoading: true })
+    spoilerFree.hiddenIds = new Set()
   })
 
   it('renders the full page with every data source empty', () => {
@@ -194,5 +198,23 @@ describe('broadsheet Home', () => {
     )
     const liveBody = screen.getByTestId('broadsheet-home-body')
     expect(liveBody.style.gridTemplateColumns).toBe('0.8fr 1.5fr 0.95fr')
+  })
+
+  it('keeps the pregame widths for a live game with its scores hidden', () => {
+    // Cut down to its matchup, a hidden game has nothing to fill the wide
+    // live column with.
+    spoilerFree.hiddenIds = new Set(['g1'])
+    useSportsGames.mockReturnValue({
+      data: { games: [game('live')], hasLive: true, unavailableLeagues: [] },
+      isLoading: false,
+    })
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('broadsheet-home-body').style.gridTemplateColumns).toBe(
+      '1.15fr 1fr 1.2fr',
+    )
   })
 })
