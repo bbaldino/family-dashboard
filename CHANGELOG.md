@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/bbaldino/family-dashboard/compare/v0.25.0...v0.25.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **music:** one play at a time, newest tap wins ([3c978e2](https://github.com/bbaldino/family-dashboard/commit/3c978e2d4405ff4a0b80c6548fd32cc57a1ce4e2))
+
 ## [0.25.0](https://github.com/bbaldino/family-dashboard/compare/v0.24.0...v0.25.0) (2026-12-06)
 
 
