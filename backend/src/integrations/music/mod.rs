@@ -1,4 +1,5 @@
 pub mod browse;
+pub mod play_gate;
 pub mod proxy;
 pub mod routes;
 pub mod sse;

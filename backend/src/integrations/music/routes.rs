@@ -1,12 +1,15 @@
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::response::IntoResponse;
+use std::sync::LazyLock;
+
 use sqlx::SqlitePool;
 
 use crate::error::AppError;
 use crate::integrations::IntegrationConfig;
 
 use super::browse;
+use super::play_gate::PlayGate;
 use super::proxy::MaClient;
 use super::types::{
     GroupRequest, ImageProxyQuery, PlayRequest, QueueCommand, SearchQuery, UngroupRequest,
@@ -245,7 +248,15 @@ fn play_plan(
 /// that can't be built never costs the user their pick: after a track radio's
 /// track is playing, a failed station step is only logged; a refused
 /// album/artist station falls back to playing the item plainly.
-async fn run_play_plan<F, Fut>(plan: PlayPlan, mut send: F) -> Result<(), AppError>
+///
+/// `is_current` is asked before each step after the first: once a newer pick
+/// has come in (`PlayGate`), the rest of this plan is dropped, so an older
+/// tap's station can't land behind the newer tap's track.
+async fn run_play_plan<F, Fut>(
+    plan: PlayPlan,
+    is_current: impl Fn() -> bool,
+    mut send: F,
+) -> Result<(), AppError>
 where
     F: FnMut(PlayMediaCall) -> Fut,
     Fut: std::future::Future<Output = Result<(), AppError>>,
@@ -254,6 +265,9 @@ where
         PlayPlan::Plain(call) => send(call).await,
         PlayPlan::TrackThenRadio { track, radio } => {
             send(track).await?;
+            if !is_current() {
+                return Ok(());
+            }
             let media = radio.media.clone();
             if let Err(err) = send(radio).await {
                 tracing::warn!("adding the radio station failed ({err}); playing {media} alone");
@@ -262,6 +276,7 @@ where
         }
         PlayPlan::Radio { radio, fallback } => match send(radio).await {
             Ok(()) => Ok(()),
+            Err(_) if !is_current() => Ok(()),
             Err(err) => {
                 tracing::warn!(
                     "starting the radio station failed ({err}); playing {} plainly",
@@ -272,6 +287,16 @@ where
         },
     }
 }
+
+/// The MA provider behind `uri` when it can only stream one source at a time
+/// across all players (`PlayGate`): Spotify, whose URIs are `spotify://…` or,
+/// per provider instance, `spotify--<id>://…`.
+fn single_stream_source(uri: &str) -> Option<&'static str> {
+    let scheme = uri.split_once("://")?.0;
+    (scheme == "spotify" || scheme.starts_with("spotify--")).then_some("spotify")
+}
+
+static PLAY_GATE: LazyLock<PlayGate> = LazyLock::new(PlayGate::default);
 
 pub async fn play(
     State(pool): State<SqlitePool>,
@@ -289,13 +314,28 @@ pub async fn play(
         req.radio == Some(true),
         req.enqueue_mode.as_deref(),
     );
-    run_play_plan(plan, |c: PlayMediaCall| {
-        client.command_void(
-            "player_queues/play_media",
-            serde_json::json!({ "queue_id": queue_id, "media": c.media, "option": c.option }),
+    let fresh_pick = ma_enqueue_option(req.enqueue_mode.as_deref()) == "replace";
+    {
+        let turn = PLAY_GATE
+            .enter(&queue_id, fresh_pick, single_stream_source(&req.uri))
+            .await;
+        // Overtaken while waiting for its turn: a newer tap is what the user
+        // wants to hear, so this one never reaches MA (nor Recently Played).
+        if !turn.is_current() {
+            return Ok(());
+        }
+        run_play_plan(
+            plan,
+            || turn.is_current(),
+            |c: PlayMediaCall| {
+                client.command_void(
+                    "player_queues/play_media",
+                    serde_json::json!({ "queue_id": queue_id, "media": c.media, "option": c.option }),
+                )
+            },
         )
-    })
-    .await?;
+        .await?;
+    }
 
     // Log the explicit selection so Recently Played reflects what the user
     // actually chose, not whatever ESPN/MA auto-advanced to next.
@@ -816,21 +856,62 @@ mod tests {
 
     /// Runs a plan against a fake MA that records each call and fails the
     /// ones whose media is listed in `failing`.
-    async fn run(plan: PlayPlan, failing: &[&str]) -> (Result<(), AppError>, Vec<PlayMediaCall>) {
+    async fn run_as(
+        plan: PlayPlan,
+        failing: &[&str],
+        current: bool,
+    ) -> (Result<(), AppError>, Vec<PlayMediaCall>) {
         let sent = std::sync::Mutex::new(Vec::new());
-        let result = run_play_plan(plan, |c: PlayMediaCall| {
-            let fail = failing.contains(&c.media.as_str());
-            sent.lock().unwrap().push(c);
-            async move {
-                if fail {
-                    Err(AppError::Internal("MA refused".to_string()))
-                } else {
-                    Ok(())
+        let result = run_play_plan(
+            plan,
+            || current,
+            |c: PlayMediaCall| {
+                let fail = failing.contains(&c.media.as_str());
+                sent.lock().unwrap().push(c);
+                async move {
+                    if fail {
+                        Err(AppError::Internal("MA refused".to_string()))
+                    } else {
+                        Ok(())
+                    }
                 }
-            }
-        })
+            },
+        )
         .await;
         (result, sent.into_inner().unwrap())
+    }
+
+    async fn run(plan: PlayPlan, failing: &[&str]) -> (Result<(), AppError>, Vec<PlayMediaCall>) {
+        run_as(plan, failing, true).await
+    }
+
+    #[tokio::test]
+    async fn a_superseded_track_radio_skips_its_station() {
+        let (result, sent) = run_as(play_plan(TRACK, Some("track"), true, None), &[], false).await;
+        assert!(result.is_ok());
+        assert_eq!(sent, vec![call(TRACK, "replace")]);
+    }
+
+    #[tokio::test]
+    async fn a_superseded_album_station_does_not_fall_back() {
+        let radio = format!("radio_playlist://playlist/{ALBUM}");
+        let (result, sent) = run_as(
+            play_plan(ALBUM, Some("album"), true, None),
+            &[&radio],
+            false,
+        )
+        .await;
+        assert!(result.is_ok());
+        assert_eq!(sent, vec![call(&radio, "replace")]);
+    }
+
+    #[test]
+    fn only_spotify_shares_one_stream_across_players() {
+        assert_eq!(single_stream_source(TRACK), Some("spotify"));
+        assert_eq!(single_stream_source("spotify://track/1"), Some("spotify"));
+        assert_eq!(single_stream_source("tunein--abc://radio/1"), None);
+        assert_eq!(single_stream_source("library://track/1"), None);
+        assert_eq!(single_stream_source("not a uri"), None);
     }
 
     #[tokio::test]
