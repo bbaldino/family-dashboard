@@ -55,8 +55,8 @@ impl MaClient {
                 .await
                 .unwrap_or_else(|_| "unknown error".to_string());
             return Err(AppError::Internal(format!(
-                "MA returned error {}: {}",
-                status, text
+                "MA returned error {} for {}: {}",
+                status, command, text
             )));
         }
 
@@ -93,8 +93,8 @@ impl MaClient {
                 .await
                 .unwrap_or_else(|_| "unknown error".to_string());
             return Err(AppError::Internal(format!(
-                "MA returned error {}: {}",
-                status, text
+                "MA returned error {} for {}: {}",
+                status, command, text
             )));
         }
 

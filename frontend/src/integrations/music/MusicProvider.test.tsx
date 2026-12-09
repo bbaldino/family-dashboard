@@ -398,6 +398,74 @@ describe('MusicProvider play pending', () => {
     await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent(''))
   })
 
+  it('sends only the first and the newest of a burst of taps, naming the newest at once', async () => {
+    // Brian's report: songs tapped in quick succession each sent a /play at
+    // once, and Music Assistant (one Spotify stream at a time) fell over.
+    const releases: (() => void)[] = []
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/api/music/play') && init?.method === 'POST') {
+        return new Promise((resolve) => {
+          releases.push(() =>
+            resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') }),
+          )
+        })
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { MusicProvider, useMusic } = await freshMusicModules()
+    function BurstProbe() {
+      const { playPending, play } = (
+        useMusic as never as () => {
+          playPending: { label: string } | null
+          play: (uri: string, options?: { name?: string }) => Promise<void>
+        }
+      )()
+      return (
+        <div>
+          {['One', 'Two', 'Three'].map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => play(`spotify://track/${name}`, { name })}
+            >
+              {name}
+            </button>
+          ))}
+          <span data-testid="pending">{playPending?.label ?? ''}</span>
+        </div>
+      )
+    }
+    render(
+      wrapInQueryClient(
+        <MusicProvider>
+          <BurstProbe />
+        </MusicProvider>,
+      ),
+    )
+    const playedUris = () =>
+      fetchMock.mock.calls
+        .filter(([url, init]) => String(url).endsWith('/api/music/play') && init?.method === 'POST')
+        .map(([, init]) => JSON.parse(String((init as RequestInit).body)).uri)
+
+    act(() => screen.getByText('One').click())
+    act(() => screen.getByText('Two').click())
+    act(() => screen.getByText('Three').click())
+    await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('“Three”'))
+    expect(playedUris()).toEqual(['spotify://track/One'])
+
+    await act(async () => releases.shift()?.())
+    await waitFor(() =>
+      expect(playedUris()).toEqual(['spotify://track/One', 'spotify://track/Three']),
+    )
+    // Still cued: the newest tap hasn't landed yet.
+    expect(screen.getByTestId('pending')).toHaveTextContent('“Three”')
+
+    await act(async () => releases.shift()?.())
+    await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent(''))
+    expect(playedUris()).toHaveLength(2)
+  })
+
   it('refetches the queue once the play request settles', async () => {
     // A song-radio play is two MA calls: the track replaces the queue, then
     // the station is added behind it. The now-playing change from the first

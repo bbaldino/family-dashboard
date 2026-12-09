@@ -12,6 +12,7 @@ import { anchorGroupLabel, deriveActiveQueue, resolveAnchorGroup } from './ancho
 import { useAnchorId } from './useAnchorId'
 import { useGroupTopology } from './usePlayers'
 import { QUEUE_KEY_PREFIX } from './useQueue'
+import { createPlayLine } from './play-line'
 
 /**
  * Queue-state fixture for the active scenario, computed once at module load
@@ -230,20 +231,13 @@ export function MusicProvider({ children }: MusicProviderProps) {
     }
   }, [])
 
-  const play = useCallback(
-    async (uri: string, options?: PlayOptions) => {
-      // The item's own name when we have it — "Couldn’t play “Go”." tells you
-      // which tap died, which matters on a shelf where every card looks alike.
-      const what = options?.name ? `“${options.name}”` : 'that'
-      // Acknowledge the tap at once. The play_media round-trip can run to a
-      // noticeable pause (a radio attempt, its fallback when the station
-      // can't be built, then a log lookup), and without this the gap between
-      // a tap and the first sound is silent — the tap reads as ignored. A
-      // fresh cue also supersedes any stale failure notice still on screen.
-      setActionError(null)
-      setPlayPending({ label: what, at: Date.now() })
-      try {
-        await runAction(`Couldn’t play ${what}`, () =>
+  // Taps reach Music Assistant one play at a time, newest pick winning —
+  // `play-line.ts` says why. Created once: everything it closes over is
+  // stable for the provider's lifetime.
+  const [playLine] = useState(() =>
+    createPlayLine<{ uri: string; options?: PlayOptions; what: string }>(
+      ({ uri, options, what }) =>
+        runAction(`Couldn’t play ${what}`, () =>
           musicIntegration.api.post('/play', {
             uri,
             radio: options?.radio,
@@ -256,8 +250,8 @@ export function MusicProvider({ children }: MusicProviderProps) {
             album_uri: options?.albumUri,
             image_url: options?.imageUrl,
           }),
-        )
-      } finally {
+        ),
+      () => {
         setPlayPending(null)
         // The track change `useQueue` refetches on arrives too early for a
         // song radio: the track replaces the queue first and the station is
@@ -265,9 +259,27 @@ export function MusicProvider({ children }: MusicProviderProps) {
         // The request returns only once both have landed. ("Play next" and
         // "add to queue" change the queue without changing the track at all.)
         void queryClient.invalidateQueries({ queryKey: QUEUE_KEY_PREFIX })
-      }
+      },
+    ),
+  )
+
+  const play = useCallback(
+    (uri: string, options?: PlayOptions) => {
+      // The item's own name when we have it — "Couldn’t play “Go”." tells you
+      // which tap died, which matters on a shelf where every card looks alike.
+      const what = options?.name ? `“${options.name}”` : 'that'
+      // Acknowledge the tap at once, naming the newest tap even while an
+      // older one is still in flight. The play_media round-trip can run to a
+      // noticeable pause (a radio attempt, its fallback when the station
+      // can't be built, then a log lookup), and without this the gap between
+      // a tap and the first sound is silent — the tap reads as ignored. A
+      // fresh cue also supersedes any stale failure notice still on screen.
+      setActionError(null)
+      setPlayPending({ label: what, at: Date.now() })
+      const enqueueMode = options?.enqueueMode ?? 'play'
+      return playLine.submit({ uri, options, what }, enqueueMode === 'play')
     },
-    [runAction, queryClient],
+    [playLine],
   )
 
   const pause = useCallback(async () => {
@@ -306,8 +318,8 @@ export function MusicProvider({ children }: MusicProviderProps) {
     [runAction],
   )
 
-  // Derived above the early return below so the reconcile effect that reads
-  // it can stay a hook, called on every render regardless of `isConfigured`.
+  // Derived above the early return below so the reconcile that reads
+  // it runs on every render regardless of `isConfigured`.
   const activeQueue = deriveActiveQueue(queues, players ?? [], anchorId)
 
   // Reconcile the optimistic play/pause override against the active queue's
@@ -320,12 +332,11 @@ export function MusicProvider({ children }: MusicProviderProps) {
   // instead, only once the active queue's playing-ness actually matches what
   // was requested, makes 'idle' read as "not playing" for the pause case
   // while a transient 'idle' after resume doesn't clear the optimistic true.
-  useEffect(() => {
-    if (optimisticPlaying === null) return
-    if ((activeQueue?.state === 'playing') === optimisticPlaying) {
-      setOptimisticPlaying(null)
-    }
-  }, [activeQueue?.state, optimisticPlaying])
+  // Done during render, React's pattern for state that follows other state,
+  // rather than in an effect that would render once with the stale override.
+  if (optimisticPlaying !== null && (activeQueue?.state === 'playing') === optimisticPlaying) {
+    setOptimisticPlaying(null)
+  }
 
   if (!isConfigured) {
     return <MusicContext.Provider value={defaultContextValue}>{children}</MusicContext.Provider>
