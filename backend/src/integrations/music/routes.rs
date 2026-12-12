@@ -539,6 +539,26 @@ pub async fn get_players(
     Ok(Json(data))
 }
 
+const SEARCH_TYPES: [&str; 4] = ["artist", "album", "playlist", "track"];
+/// The most of one type a search asks MA for — a full filtered page with
+/// room to spare, not an open door to MA's whole catalogue.
+const SEARCH_LIMIT_MAX: u32 = 50;
+
+/// MA `music/search` args. A known `media_type` narrows the search to that
+/// type (the media page's filter buttons); anything else searches all four.
+/// `limit` is per type, clamped to `1..=SEARCH_LIMIT_MAX`, 5 when absent.
+fn search_args(q: &str, media_type: Option<&str>, limit: Option<u32>) -> serde_json::Value {
+    let media_types: Vec<&str> = match media_type {
+        Some(t) if SEARCH_TYPES.contains(&t) => vec![t],
+        _ => SEARCH_TYPES.to_vec(),
+    };
+    serde_json::json!({
+        "search_query": q,
+        "media_types": media_types,
+        "limit": limit.unwrap_or(5).clamp(1, SEARCH_LIMIT_MAX),
+    })
+}
+
 pub async fn search(
     State(pool): State<SqlitePool>,
     Query(params): Query<SearchQuery>,
@@ -548,11 +568,7 @@ pub async fn search(
     let mut data: serde_json::Value = client
         .command(
             "music/search",
-            serde_json::json!({
-                "search_query": params.q,
-                "media_types": ["artist", "album", "playlist", "track"],
-                "limit": 5,
-            }),
+            search_args(&params.q, params.media_type.as_deref(), params.limit),
         )
         .await?;
     let ma_elapsed_ms = started.elapsed().as_millis();
@@ -778,6 +794,36 @@ mod tests {
     #[test]
     fn client_supplied_uris_false_when_neither_present() {
         assert!(!client_supplied_uris(&None, &None));
+    }
+
+    #[test]
+    fn search_asks_for_five_of_every_type_by_default() {
+        assert_eq!(
+            search_args("christmas", None, None),
+            serde_json::json!({
+                "search_query": "christmas",
+                "media_types": ["artist", "album", "playlist", "track"],
+                "limit": 5,
+            })
+        );
+    }
+
+    #[test]
+    fn search_narrows_to_one_known_type_with_its_own_limit() {
+        let args = search_args("christmas", Some("playlist"), Some(24));
+        assert_eq!(args["media_types"], serde_json::json!(["playlist"]));
+        assert_eq!(args["limit"], 24);
+        // An unknown type searches everything rather than nothing.
+        assert_eq!(
+            search_args("x", Some("podcast"), None)["media_types"],
+            serde_json::json!(["artist", "album", "playlist", "track"])
+        );
+    }
+
+    #[test]
+    fn search_limit_is_clamped() {
+        assert_eq!(search_args("x", None, Some(0))["limit"], 1);
+        assert_eq!(search_args("x", None, Some(10_000))["limit"], 50);
     }
 
     #[test]

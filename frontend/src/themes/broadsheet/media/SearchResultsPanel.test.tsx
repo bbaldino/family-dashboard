@@ -38,7 +38,7 @@ describe('SearchResultsPanel', () => {
     expect(screen.getByText(/no results for/i)).toBeInTheDocument()
   })
 
-  it('flattens all four buckets, tracks first, and plays a track with a radio continuation on tap', () => {
+  it('shows each type in its own section, songs first, and plays a track with a radio continuation on tap', () => {
     useSearch.mockReturnValue({
       data: {
         tracks: [
@@ -65,7 +65,12 @@ describe('SearchResultsPanel', () => {
       isFetching: false,
     })
     renderPanel({ query: 'night' })
-    expect(screen.getByText('Results')).toBeInTheDocument()
+    expect(screen.getAllByTestId('search-section').map((el) => el.dataset.type)).toEqual([
+      'track',
+      'album',
+      'artist',
+      'playlist',
+    ])
     expect(screen.getByText('Amber Hours')).toBeInTheDocument()
     expect(screen.getByText('Late Bloom')).toBeInTheDocument()
     // The artist result has no artist field of its own, so its secondary
@@ -147,5 +152,85 @@ describe('SearchResultsPanel', () => {
     renderPanel({ query: 'night', openMenuUri: 'ar1' })
     expect(screen.getByText('Start radio')).toBeInTheDocument()
     expect(screen.queryByText(/^Go to/)).not.toBeInTheDocument()
+  })
+
+  describe('by type', () => {
+    const many = (type: string, n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        name: `${type} ${i}`,
+        uri: `${type}-${i}`,
+        media_type: type,
+        image: null,
+      }))
+    const full = {
+      tracks: many('track', 5),
+      albums: many('album', 5),
+      artists: many('artist', 5),
+      playlists: many('playlist', 5),
+    }
+
+    beforeEach(() => {
+      useSearch.mockReset()
+      useSearch.mockImplementation((_q: string, type?: string) => ({
+        data: type ? { ...emptyResults, playlists: many('playlist', 24) } : full,
+        isFetching: false,
+      }))
+    })
+
+    it('always gives playlists a row, however many songs, albums and artists match', () => {
+      // Brian, 2026-12-12: Spotify's own playlists never showed, because the
+      // grid filled with tracks, albums and artists first.
+      renderPanel({ query: 'christmas' })
+      expect(screen.getByText('playlist 0')).toBeInTheDocument()
+      expect(screen.getByText('playlist 3')).toBeInTheDocument()
+      expect(screen.queryByText('playlist 4')).not.toBeInTheDocument()
+      expect(screen.getByText('track 3')).toBeInTheDocument()
+    })
+
+    it('shows many more of one type from its filter button, fetched for that type', () => {
+      renderPanel({ query: 'christmas' })
+      const all = screen.getByRole('button', { name: 'All' })
+      expect(all).toHaveAttribute('aria-pressed', 'true')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Playlists' }))
+      expect(useSearch).toHaveBeenLastCalledWith('christmas', 'playlist')
+      expect(screen.getByRole('button', { name: 'Playlists' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(screen.getByText('playlist 20')).toBeInTheDocument()
+      expect(screen.queryByText('track 0')).not.toBeInTheDocument()
+
+      fireEvent.click(all)
+      expect(useSearch).toHaveBeenLastCalledWith('christmas', undefined)
+      expect(screen.getByText('track 0')).toBeInTheDocument()
+    })
+
+    it('opens a type from its section\'s "More" too', () => {
+      renderPanel({ query: 'christmas' })
+      fireEvent.click(screen.getByRole('button', { name: 'More playlists' }))
+      expect(useSearch).toHaveBeenLastCalledWith('christmas', 'playlist')
+    })
+
+    it('leaves out a section with nothing in it', () => {
+      useSearch.mockImplementation(() => ({
+        data: { ...emptyResults, playlists: many('playlist', 2) },
+        isFetching: false,
+      }))
+      renderPanel({ query: 'christmas' })
+      expect(screen.getAllByTestId('search-section').map((el) => el.dataset.type)).toEqual([
+        'playlist',
+      ])
+    })
+
+    it('says so when a type has nothing, rather than an empty page', () => {
+      useSearch.mockImplementation((_q: string, type?: string) => ({
+        data: type ? emptyResults : full,
+        isFetching: false,
+      }))
+      renderPanel({ query: 'christmas' })
+      fireEvent.click(screen.getByRole('button', { name: 'Artists' }))
+      expect(screen.getByText(/no artists for/i)).toBeInTheDocument()
+    })
   })
 })

@@ -63,6 +63,11 @@ pub struct UngroupRequest {
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {
     pub q: String,
+    /// One of `track`/`album`/`artist`/`playlist` to search that type alone;
+    /// absent searches all four.
+    pub media_type: Option<String>,
+    /// Results per type; absent is the all-types view's 5.
+    pub limit: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]

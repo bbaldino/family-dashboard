@@ -132,7 +132,7 @@ describe('broadsheet Media (The Listening Room)', () => {
     })
     renderMedia()
     fireEvent.change(screen.getByLabelText('Search music'), { target: { value: 'amber' } })
-    await waitFor(() => expect(screen.getByText('Results')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Amber Hours')).toBeInTheDocument())
     expect(screen.queryByText('Frequently played')).not.toBeInTheDocument()
   })
 
