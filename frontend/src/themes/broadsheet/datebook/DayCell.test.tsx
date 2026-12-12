@@ -124,9 +124,16 @@ describe('DayCell', () => {
       expect(onOpen).toHaveBeenCalledTimes(1)
     })
 
-    it('is not a button when every event fits', () => {
-      const events = Array.from({ length: 3 }, (_, i) => timed(`e${i}`, `Event ${i}`))
-      render(<DayCell {...baseProps} events={events} maxEvents={5} onOpen={vi.fn()} />)
+    it('opens a day whose events all fit, for their detail', () => {
+      const onOpen = vi.fn()
+      const events = [timed('e0', 'Dentist')]
+      render(<DayCell {...baseProps} events={events} maxEvents={5} onOpen={onOpen} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Show every event on May 10' }))
+      expect(onOpen).toHaveBeenCalledTimes(1)
+    })
+
+    it('is not a button on a day with nothing on it', () => {
+      render(<DayCell {...baseProps} events={[]} maxEvents={5} onOpen={vi.fn()} />)
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
     })
   })
