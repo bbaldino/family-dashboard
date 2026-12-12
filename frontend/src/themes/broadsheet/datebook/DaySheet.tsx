@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
+import { MapPin } from 'lucide-react'
 import type { CalendarEvent } from '@/providers/google-calendar'
 import { isAllDay, formatEventTime } from '@/themes/broadsheet/home/event-format'
 import { ordinalSuffix } from '@/themes/broadsheet/home/ordinal'
 import { CELL_RULE, FOREST_SOFT } from './colors'
-import { formatEventLength } from './event-length'
+import { descriptionText } from './event-description'
+import { formatEventEnd, formatEventLength } from './event-length'
 
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-US', { weekday: 'long' })
 const MONTH_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'long' })
@@ -19,6 +21,13 @@ const rowStyle = {
   gap: 16,
   padding: '12px 0',
   alignItems: 'baseline',
+}
+
+const bodyStyle = {
+  fontFamily: 'var(--font-body)',
+  fontSize: 14,
+  lineHeight: 1.4,
+  overflowWrap: 'anywhere' as const,
 }
 
 const titleStyle = {
@@ -48,12 +57,75 @@ function TimeLabel({ event }: { event: CalendarEvent }) {
   )
 }
 
+/** Everything the sheet knows about one event, under its title: when it
+ *  ends, where, and its notes. Each line only when there's something on it. */
+function EventDetail({ event, allDay }: { event: CalendarEvent; allDay: boolean }) {
+  const when = [formatEventEnd(event), formatEventLength(event)].filter(Boolean).join(' · ')
+  const notes = descriptionText(event.description)
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div
+        style={{
+          ...titleStyle,
+          ...(allDay && {
+            borderLeft: '3px solid var(--forest)',
+            paddingLeft: 10,
+            background: FOREST_SOFT,
+          }),
+        }}
+      >
+        {event.summary || 'Untitled'}
+      </div>
+      {when && (
+        <div
+          style={{
+            ...monoCaps,
+            fontSize: 10,
+            letterSpacing: '0.12em',
+            color: 'var(--ink-muted)',
+            marginTop: 4,
+          }}
+        >
+          {when}
+        </div>
+      )}
+      {event.location && (
+        <div
+          className="flex items-start"
+          style={{ ...bodyStyle, gap: 6, marginTop: 6, color: 'var(--ink)' }}
+        >
+          <MapPin size={14} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>{event.location}</span>
+        </div>
+      )}
+      {notes && (
+        <div
+          data-testid="day-sheet-description"
+          style={{
+            ...bodyStyle,
+            marginTop: 6,
+            color: 'var(--ink-muted)',
+            whiteSpace: 'pre-line',
+            // A long day still fits the card; a pasted link can't widen it.
+            display: '-webkit-box',
+            WebkitBoxOrient: 'vertical',
+            WebkitLineClamp: 4,
+            overflow: 'hidden',
+          }}
+        >
+          {notes}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
- * Every event on one day of the Datebook, for a day whose cell had to hide
- * some ("+N more"). Laid over the month behind a wash, the way the doorbell
- * slip is, and closed by the × button, a tap on the wash, or Escape.
- *
- * Read-only: there is no event detail view for a row to open.
+ * One day of the Datebook up close, opened by tapping any day that has
+ * events: each event with its time, when it ends, where it is and its notes —
+ * the detail a month cell has no room for (Brian, 2026-12-12). Laid over the
+ * month behind a wash, the way the doorbell slip is, and closed by the ×
+ * button, a tap on the wash, or Escape.
  *
  * `events` is shown as given — `byDate`'s order, all-day first and then by
  * start time — and includes the multi-day events the grid draws as banners,
@@ -109,7 +181,7 @@ export function DaySheet({
           left: '50%',
           top: '50%',
           transform: 'translate(-50%, -50%)',
-          width: 600,
+          width: 720,
           maxHeight: '86%',
           display: 'flex',
           flexDirection: 'column',
@@ -175,15 +247,15 @@ export function DaySheet({
             is fixed and nothing else would show the tail. */}
         <div className="min-h-0" style={{ overflowY: 'auto' }}>
           {events.map((event, i) => {
-            const title = event.summary || 'Untitled'
+            const allDay = isAllDay(event)
             const divider = i < events.length - 1 ? `1px solid ${CELL_RULE}` : 'none'
-            if (isAllDay(event)) {
-              return (
-                <div
-                  key={event.id + '-' + i}
-                  data-testid="day-sheet-event"
-                  style={{ ...rowStyle, borderBottom: divider }}
-                >
+            return (
+              <div
+                key={event.id + '-' + i}
+                data-testid="day-sheet-event"
+                style={{ ...rowStyle, borderBottom: divider }}
+              >
+                {allDay ? (
                   <span
                     style={{
                       ...monoCaps,
@@ -195,43 +267,10 @@ export function DaySheet({
                   >
                     All day
                   </span>
-                  <span
-                    style={{
-                      ...titleStyle,
-                      borderLeft: '3px solid var(--forest)',
-                      paddingLeft: 10,
-                      background: FOREST_SOFT,
-                    }}
-                  >
-                    {title}
-                  </span>
-                </div>
-              )
-            }
-            const detail = [formatEventLength(event), event.location].filter(Boolean).join(' · ')
-            return (
-              <div
-                key={event.id + '-' + i}
-                data-testid="day-sheet-event"
-                style={{ ...rowStyle, borderBottom: divider }}
-              >
-                <TimeLabel event={event} />
-                <div>
-                  <div style={titleStyle}>{title}</div>
-                  {detail && (
-                    <div
-                      style={{
-                        ...monoCaps,
-                        fontSize: 10,
-                        letterSpacing: '0.12em',
-                        color: 'var(--ink-muted)',
-                        marginTop: 3,
-                      }}
-                    >
-                      {detail}
-                    </div>
-                  )}
-                </div>
+                ) : (
+                  <TimeLabel event={event} />
+                )}
+                <EventDetail event={event} allDay={allDay} />
               </div>
             )
           })}

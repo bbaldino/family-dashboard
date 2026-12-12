@@ -44,8 +44,8 @@ export function DayCell({
    *  gets 0 and keeps its chips at the top rather than sunk beneath space
    *  reserved for its neighbours' banners. */
   lanes?: number
-  /** Open the day sheet. Only offered when this cell had to hide events —
-   *  a day whose events all fit has nothing more to show. */
+  /** Open the day sheet. Offered on any day with events; an empty day has
+   *  nothing to show. */
   onOpen?: () => void
   /** This day's sheet is open: the cell is outlined above the sheet's wash so
    *  you can see which day you tapped. */
@@ -77,10 +77,10 @@ export function DayCell({
   // summarise the rest.
   const visible = events.length <= visibleCap + 1 ? events : events.slice(0, visibleCap)
   const hiddenCount = events.length - visible.length
-  // On any hidden event, not just when "+N more" shows: a cell whose chips all
-  // went to banner lanes hides events without saying so, and the sheet is the
-  // only way to see them.
-  const opensSheet = hiddenCount > 0 && onOpen !== undefined
+  // Any day with events, not only one hiding some: the sheet is where an
+  // event's end, place and notes are, which no chip has room for. (That
+  // includes a cell whose chips all went to banner lanes, showing nothing.)
+  const opensSheet = events.length > 0 && onOpen !== undefined
 
   return (
     <div

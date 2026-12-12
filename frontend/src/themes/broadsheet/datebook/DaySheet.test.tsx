@@ -13,11 +13,19 @@ const events: CalendarEvent[] = [
     end: { date: '2026-10-15' },
   },
   {
+    id: 'camp',
+    summary: 'Science camp',
+    start: { date: '2026-10-13' },
+    end: { date: '2026-10-17' },
+    location: 'Walker Creek Ranch, 1700 Marshall Petaluma Rd',
+  },
+  {
     id: 'dentist',
     summary: 'Dentist — Mia',
     start: { dateTime: '2026-10-14T09:00:00' },
     end: { dateTime: '2026-10-14T09:45:00' },
     location: 'Riverside Pediatric Dental',
+    description: '<b>Bring</b> the insurance card.<br>Parking behind the building',
   },
   {
     id: 'club',
@@ -36,7 +44,7 @@ describe('DaySheet', () => {
   it('names the day and how many events it holds', () => {
     renderSheet()
     const dialog = screen.getByRole('dialog', { name: 'October 14th' })
-    expect(within(dialog).getByText('Wednesday · 3 events')).toBeInTheDocument()
+    expect(within(dialog).getByText('Wednesday · 4 events')).toBeInTheDocument()
   })
 
   it('lists every event, in the order given, with its time', () => {
@@ -44,18 +52,36 @@ describe('DaySheet', () => {
     const rows = screen.getAllByTestId('day-sheet-event')
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('Trash pickup'),
+      expect.stringContaining('Science camp'),
       expect.stringContaining('Dentist — Mia'),
       expect.stringContaining('Book club'),
     ])
     expect(rows[0]).toHaveTextContent(/all day/i)
-    expect(rows[1]).toHaveTextContent('9:00')
+    expect(rows[2]).toHaveTextContent('9:00')
   })
 
-  it('gives a timed event its length and place', () => {
+  it('gives a timed event its end, length and place', () => {
     renderSheet()
-    const [, dentist, club] = screen.getAllByTestId('day-sheet-event')
-    expect(dentist).toHaveTextContent('45 min · Riverside Pediatric Dental')
-    expect(club).toHaveTextContent('1 hr 30 min')
+    const [, , dentist, club] = screen.getAllByTestId('day-sheet-event')
+    expect(dentist).toHaveTextContent('Until 9:45 AM · 45 min')
+    expect(dentist).toHaveTextContent('Riverside Pediatric Dental')
+    expect(club).toHaveTextContent('Until 8:30 PM · 1 hr 30 min')
+  })
+
+  it('gives an all-day event its place too, and its last day when it spans several', () => {
+    renderSheet()
+    const [trash, camp] = screen.getAllByTestId('day-sheet-event')
+    expect(camp).toHaveTextContent('Walker Creek Ranch, 1700 Marshall Petaluma Rd')
+    expect(camp).toHaveTextContent('Through Fri, Oct 16')
+    expect(trash).not.toHaveTextContent(/through/i)
+  })
+
+  it('shows the description as text, never as markup', () => {
+    renderSheet()
+    const [, , dentist] = screen.getAllByTestId('day-sheet-event')
+    const notes = within(dentist).getByTestId('day-sheet-description')
+    expect(notes.textContent).toBe('Bring the insurance card.\nParking behind the building')
+    expect(notes.querySelector('b')).toBeNull()
   })
 
   it('says "1 event" rather than "1 events"', () => {
