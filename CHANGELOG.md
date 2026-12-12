@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.28.0](https://github.com/bbaldino/family-dashboard/compare/v0.27.0...v0.28.0) (2026-12-12)
+
+
+### Features
+
+* **media:** pin anything to Quick Dials ([4ce04e1](https://github.com/bbaldino/family-dashboard/commit/4ce04e1c095b19cd141d4923352d85085e97f59d))
+
+
+### Bug Fixes
+
+* **media:** search no longer comes back empty when typed slowly ([4ce04e1](https://github.com/bbaldino/family-dashboard/commit/4ce04e1c095b19cd141d4923352d85085e97f59d))
+
 ## [0.27.0](https://github.com/bbaldino/family-dashboard/compare/v0.26.0...v0.27.0) (2026-12-12)
 
 
