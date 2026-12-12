@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Play } from 'lucide-react'
-import { useAlbumDetail, useMusic } from '@/integrations/music'
+import { useAlbumDetail, useMusic, usePinToggle } from '@/integrations/music'
 import { decodeUriParam } from '@/themes/broadsheet/media/track-url'
 import { MusicPageMasthead } from '@/themes/broadsheet/media/MusicPageMasthead'
 import { RecordSleeve } from '@/themes/broadsheet/media/RecordSleeve'
 import { RecordRunningOrder } from '@/themes/broadsheet/media/RecordRunningOrder'
 import { MenuScrim } from '@/themes/broadsheet/media/MenuScrim'
 import { buildTrackActionGroups } from '@/themes/broadsheet/media/build-track-action-groups'
+import { trackPinnedItem } from '@/themes/broadsheet/media/play'
 
 /**
  * The Record — broadsheet's album view, registered at the shell's
@@ -33,6 +34,7 @@ export function Album() {
   const uri = params.uri ? decodeUriParam(params.uri) : ''
   const navigate = useNavigate()
   const { state, play } = useMusic()
+  const { isPinned, togglePin } = usePinToggle()
   const { data, isLoading, error } = useAlbumDetail(uri)
   const [openMenuUri, setOpenMenuUri] = useState<string | null>(null)
 
@@ -77,6 +79,18 @@ export function Album() {
         actionLabel="Play album"
         actionIcon={<Play size={12} />}
         onAction={() => play(uri, { ...albumOptions, radio: false })}
+        pin={{
+          pinned: isPinned(uri),
+          onToggle: () =>
+            togglePin({
+              uri,
+              media_type: 'album',
+              name: data.name,
+              artist: data.artist,
+              artist_uri: data.artist_uri,
+              image_url: data.image_url,
+            }),
+        }}
       />
       <div
         style={{
@@ -102,7 +116,16 @@ export function Album() {
             setOpenMenuUri((current) => (current === trackUri ? null : trackUri))
           }
           buildGroups={(track) =>
-            buildTrackActionGroups({ track, play, navigate, onClose: closeMenu })
+            buildTrackActionGroups({
+              track,
+              play,
+              navigate,
+              onClose: closeMenu,
+              pin: {
+                pinned: isPinned(track.uri),
+                onToggle: () => togglePin(trackPinnedItem(track, data.image_url)),
+              },
+            })
           }
         />
       </div>

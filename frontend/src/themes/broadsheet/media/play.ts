@@ -1,4 +1,4 @@
-import type { PinnedItem, PlayOptions } from '@/integrations/music'
+import type { ArtistTrack, PinnedItem, PlayOptions } from '@/integrations/music'
 
 /** The subset of a playable item's fields `useMusic().play` needs — a
  *  common shape `QuickDialsShelves`, `ForYouShelf`, and `SearchResultsPanel`
@@ -46,5 +46,20 @@ export function toPinnedItem(item: PlayableItem): PinnedItem {
     image_url: item.imageUrl ?? null,
     artist_uri: item.artistUri ?? null,
     album_uri: item.albumUri ?? null,
+  }
+}
+
+/** A track row on an album or artist page as a pin. An album's own tracks
+ *  often carry no art of their own, so the page passes the album's. */
+export function trackPinnedItem(track: ArtistTrack, fallbackImageUrl?: string | null): PinnedItem {
+  return {
+    uri: track.uri,
+    media_type: 'track',
+    name: track.name,
+    artist: track.artist,
+    album: track.album,
+    image_url: track.image_url ?? fallbackImageUrl ?? null,
+    artist_uri: track.artist_uri,
+    album_uri: track.album_uri,
   }
 }

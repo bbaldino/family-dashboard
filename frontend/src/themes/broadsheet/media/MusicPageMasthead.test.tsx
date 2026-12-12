@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { MusicPageMasthead } from './MusicPageMasthead'
 
-function renderMasthead(onAction = vi.fn()) {
+function renderMasthead(onAction = vi.fn(), pin?: { pinned: boolean; onToggle: () => void }) {
   return render(
     <MemoryRouter initialEntries={['/from-somewhere', '/current']} initialIndex={1}>
       <Routes>
@@ -18,6 +18,7 @@ function renderMasthead(onAction = vi.fn()) {
               actionLabel="Play album"
               actionIcon={<span>▶</span>}
               onAction={onAction}
+              pin={pin}
             />
           }
         />
@@ -44,5 +45,22 @@ describe('MusicPageMasthead', () => {
     renderMasthead()
     fireEvent.click(screen.getByText('← Back'))
     expect(screen.getByTestId('landed-back')).toBeInTheDocument()
+  })
+
+  it('pins the page’s item from its Pin button, which then reads Unpin', () => {
+    const onToggle = vi.fn()
+    const { unmount } = renderMasthead(vi.fn(), { pinned: false, onToggle })
+    const pin = screen.getByRole('button', { name: 'Pin' })
+    expect(pin).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(pin)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    unmount()
+    renderMasthead(vi.fn(), { pinned: true, onToggle })
+    expect(screen.getByRole('button', { name: 'Unpin' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('has no Pin button when the page offers no pinning', () => {
+    renderMasthead()
+    expect(screen.queryByRole('button', { name: /pin/i })).not.toBeInTheDocument()
   })
 })

@@ -109,4 +109,33 @@ describe('buildTrackActionGroups', () => {
     groups[0].items[0].onSelect()
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  it('offers to pin the track to Quick Dials, or to unpin it, and closes after', () => {
+    const onToggle = vi.fn()
+    const onClose = vi.fn()
+    const pinItem = (pinned: boolean) =>
+      buildTrackActionGroups({
+        track,
+        play: vi.fn(),
+        navigate: vi.fn(),
+        onClose,
+        pin: { pinned, onToggle },
+      }).find((g) => g.label === 'Quick Dials')!.items[0]
+    expect(pinItem(true).label).toBe('Unpin from Quick Dials')
+    const item = pinItem(false)
+    expect(item.label).toBe('Pin to Quick Dials')
+    item.onSelect()
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no pin item when the caller offers no pinning', () => {
+    const groups = buildTrackActionGroups({
+      track,
+      play: vi.fn(),
+      navigate: vi.fn(),
+      onClose: vi.fn(),
+    })
+    expect(groups.find((g) => g.label === 'Quick Dials')?.items ?? []).toEqual([])
+  })
 })

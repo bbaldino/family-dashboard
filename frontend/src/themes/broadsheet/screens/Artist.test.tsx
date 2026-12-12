@@ -5,7 +5,12 @@ import { Artist } from './Artist'
 
 const useArtistDetail = vi.hoisted(() => vi.fn())
 const useMusic = vi.hoisted(() => vi.fn())
-vi.mock('@/integrations/music', () => ({ useArtistDetail, useMusic }))
+const togglePin = vi.hoisted(() => vi.fn())
+vi.mock('@/integrations/music', () => ({
+  useArtistDetail,
+  useMusic,
+  usePinToggle: () => ({ isPinned: () => false, togglePin }),
+}))
 
 const play = vi.fn()
 
@@ -113,6 +118,27 @@ describe('Artist', () => {
     expect(play).toHaveBeenCalledWith(
       'spotify--x://artist/1',
       expect.objectContaining({ radio: true, mediaType: 'artist' }),
+    )
+  })
+
+  it('pins the artist itself from the masthead', () => {
+    togglePin.mockClear()
+    useArtistDetail.mockReturnValue({ data: artistData, isLoading: false, error: null })
+    renderArtist()
+    fireEvent.click(screen.getByRole('button', { name: 'Pin' }))
+    expect(togglePin).toHaveBeenCalledWith(
+      expect.objectContaining({ media_type: 'artist', name: 'The Chemical Brothers' }),
+    )
+  })
+
+  it('pins a track from its row menu', () => {
+    togglePin.mockClear()
+    useArtistDetail.mockReturnValue({ data: artistData, isLoading: false, error: null })
+    renderArtist()
+    fireEvent.click(screen.getAllByLabelText('Track actions')[0])
+    fireEvent.click(screen.getByText('Pin to Quick Dials'))
+    expect(togglePin).toHaveBeenCalledWith(
+      expect.objectContaining({ uri: 'spotify--x://track/1', media_type: 'track' }),
     )
   })
 })

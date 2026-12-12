@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Radio } from 'lucide-react'
-import { useArtistDetail, useMusic } from '@/integrations/music'
+import { useArtistDetail, useMusic, usePinToggle } from '@/integrations/music'
 import { decodeUriParam, encodeUriParam } from '@/themes/broadsheet/media/track-url'
 import { MusicPageMasthead } from '@/themes/broadsheet/media/MusicPageMasthead'
 import { ProfileStandfirst } from '@/themes/broadsheet/media/ProfileStandfirst'
@@ -9,6 +9,7 @@ import { ProfileTopTracks } from '@/themes/broadsheet/media/ProfileTopTracks'
 import { ProfileDiscography } from '@/themes/broadsheet/media/ProfileDiscography'
 import { MenuScrim } from '@/themes/broadsheet/media/MenuScrim'
 import { buildTrackActionGroups } from '@/themes/broadsheet/media/build-track-action-groups'
+import { trackPinnedItem } from '@/themes/broadsheet/media/play'
 import { buildArtistStandfirst } from '@/themes/broadsheet/media/artist-standfirst'
 
 /**
@@ -26,6 +27,7 @@ export function Artist() {
   const uri = params.uri ? decodeUriParam(params.uri) : ''
   const navigate = useNavigate()
   const { state, play } = useMusic()
+  const { isPinned, togglePin } = usePinToggle()
   const { data, isLoading, error } = useArtistDetail(uri)
   const [openMenuUri, setOpenMenuUri] = useState<string | null>(null)
 
@@ -72,6 +74,11 @@ export function Artist() {
             imageUrl: data.image_url ?? undefined,
           })
         }
+        pin={{
+          pinned: isPinned(uri),
+          onToggle: () =>
+            togglePin({ uri, media_type: 'artist', name: data.name, image_url: data.image_url }),
+        }}
       />
       <ProfileStandfirst text={standfirst} />
       <div
@@ -93,7 +100,16 @@ export function Artist() {
             setOpenMenuUri((current) => (current === trackUri ? null : trackUri))
           }
           buildGroups={(track) =>
-            buildTrackActionGroups({ track, play, navigate, onClose: closeMenu })
+            buildTrackActionGroups({
+              track,
+              play,
+              navigate,
+              onClose: closeMenu,
+              pin: {
+                pinned: isPinned(track.uri),
+                onToggle: () => togglePin(trackPinnedItem(track, null)),
+              },
+            })
           }
         />
         <ProfileDiscography
