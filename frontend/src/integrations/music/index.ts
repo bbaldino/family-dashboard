@@ -11,7 +11,7 @@ export type { AlbumDetail } from './useAlbumDetail'
 export { useArtistDetail } from './useArtistDetail'
 export type { ArtistDetail, ArtistTrack, ArtistAlbumSummary, TrackArtist } from './useArtistDetail'
 export { useTopTracks, useRecentlyPlayed, usePlaylists } from './useQuickDials'
-export { useSearch } from './useSearch'
+export { useSearch, FILTERED_SEARCH_LIMIT } from './useSearch'
 export { useForYou } from './useForYou'
 export type { CuratedPlaylist } from './useForYou'
 export { usePlayers, usePlayerOptions, useGroupTopology, normalizePlayer } from './usePlayers'
@@ -29,6 +29,7 @@ export type {
   MusicState,
   Player,
   SearchResults,
+  SearchType,
   SearchItem,
   RecentItem,
   Playlist,

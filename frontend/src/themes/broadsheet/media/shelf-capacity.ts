@@ -31,4 +31,6 @@
 export const FREQUENTLY_PLAYED_MAX_ROWS = 3
 export const RECENTLY_PLAYED_MAX_ROWS = 3
 export const FOR_YOU_MAX_ROWS = 2
-export const SEARCH_RESULTS_MAX_ROWS = 3
+/** Rows of one type when a search is filtered to it. The all-types view is
+ *  one row per type (`SearchResultsPanel`). */
+export const SEARCH_FILTERED_MAX_ROWS = 6

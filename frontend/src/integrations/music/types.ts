@@ -62,6 +62,9 @@ export interface Player {
   groupVolume: number | null
 }
 
+/** The media types a search can be narrowed to (`useSearch`'s `type`). */
+export type SearchType = 'track' | 'album' | 'artist' | 'playlist'
+
 export interface SearchResults {
   artists: SearchItem[]
   albums: SearchItem[]
