@@ -1,4 +1,4 @@
-import type { PlayOptions } from '@/integrations/music'
+import type { PinnedItem, PlayOptions } from '@/integrations/music'
 
 /** The subset of a playable item's fields `useMusic().play` needs — a
  *  common shape `QuickDialsShelves`, `ForYouShelf`, and `SearchResultsPanel`
@@ -32,5 +32,19 @@ export function playOptionsFor(item: PlayableItem): PlayOptions {
     album: item.album ?? undefined,
     albumUri: item.albumUri ?? undefined,
     imageUrl: item.imageUrl ?? undefined,
+  }
+}
+
+/** The item as Quick Dials stores a pin of it (`usePinToggle`). */
+export function toPinnedItem(item: PlayableItem): PinnedItem {
+  return {
+    uri: item.uri,
+    media_type: item.mediaType,
+    name: item.name,
+    artist: item.artist ?? null,
+    album: item.album ?? null,
+    image_url: item.imageUrl ?? null,
+    artist_uri: item.artistUri ?? null,
+    album_uri: item.albumUri ?? null,
   }
 }

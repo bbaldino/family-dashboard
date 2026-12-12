@@ -9,8 +9,8 @@ use crate::error::AppError;
 use crate::integrations::IntegrationConfig;
 
 use super::browse;
-use super::play_gate::PlayGate;
 use super::proxy::MaClient;
+use super::turn_gate::TurnGate;
 use super::types::{
     GroupRequest, ImageProxyQuery, PlayRequest, QueueCommand, SearchQuery, UngroupRequest,
     VolumeRequest,
@@ -250,7 +250,7 @@ fn play_plan(
 /// album/artist station falls back to playing the item plainly.
 ///
 /// `is_current` is asked before each step after the first: once a newer pick
-/// has come in (`PlayGate`), the rest of this plan is dropped, so an older
+/// has come in (`TurnGate`), the rest of this plan is dropped, so an older
 /// tap's station can't land behind the newer tap's track.
 async fn run_play_plan<F, Fut>(
     plan: PlayPlan,
@@ -289,14 +289,14 @@ where
 }
 
 /// The MA provider behind `uri` when it can only stream one source at a time
-/// across all players (`PlayGate`): Spotify, whose URIs are `spotify://…` or,
+/// across all players (`TurnGate`): Spotify, whose URIs are `spotify://…` or,
 /// per provider instance, `spotify--<id>://…`.
 fn single_stream_source(uri: &str) -> Option<&'static str> {
     let scheme = uri.split_once("://")?.0;
     (scheme == "spotify" || scheme.starts_with("spotify--")).then_some("spotify")
 }
 
-static PLAY_GATE: LazyLock<PlayGate> = LazyLock::new(PlayGate::default);
+static PLAY_GATE: LazyLock<TurnGate> = LazyLock::new(TurnGate::default);
 
 pub async fn play(
     State(pool): State<SqlitePool>,
@@ -539,6 +539,20 @@ pub async fn get_players(
     Ok(Json(data))
 }
 
+static SEARCH_GATE: LazyLock<TurnGate> = LazyLock::new(TurnGate::default);
+
+/// How long MA's search runs before giving up. It doesn't say it gave up: it
+/// answers with every list empty, exactly as for a search that matched
+/// nothing — every empty answer on 2026-12-12 took 8.0 s, against 0.5–7 s
+/// for real ones.
+const MA_SEARCH_GIVES_UP_AFTER: std::time::Duration = std::time::Duration::from_millis(7_900);
+
+/// An empty answer that took as long as MA's own limit is MA giving up, not
+/// "no results" — reported as a timeout, so it isn't shown or cached as one.
+fn ma_gave_up(elapsed: std::time::Duration, found: usize) -> bool {
+    found == 0 && elapsed >= MA_SEARCH_GIVES_UP_AFTER
+}
+
 const SEARCH_TYPES: [&str; 4] = ["artist", "album", "playlist", "track"];
 /// The most of one type a search asks MA for — a full filtered page with
 /// room to spare, not an open door to MA's whole catalogue.
@@ -563,16 +577,32 @@ pub async fn search(
     State(pool): State<SqlitePool>,
     Query(params): Query<SearchQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    let started = std::time::Instant::now();
     let client = MaClient::from_config(&pool).await?;
-    let mut data: serde_json::Value = client
-        .command(
-            "music/search",
-            search_args(&params.q, params.media_type.as_deref(), params.limit),
-        )
-        .await?;
-    let ma_elapsed_ms = started.elapsed().as_millis();
-    rewrite_image_urls(&mut data, client.base_url());
+    let turn = SEARCH_GATE.enter("search", true, None).await;
+    if !turn.is_current() {
+        return Err(AppError::Superseded(format!(
+            "search for {:?} was typed past",
+            params.q
+        )));
+    }
+    let started = std::time::Instant::now();
+    let args = search_args(&params.q, params.media_type.as_deref(), params.limit);
+    let base_url = client.base_url().to_string();
+    // Its own task, holding the turn until MA answers: when the browser gives
+    // up on a search typed past, this handler is dropped, but MA keeps working
+    // on what it was sent. Releasing the turn then would let the next search
+    // pile onto MA anyway — the backlog this gate is here to stop.
+    let mut data: serde_json::Value = tokio::spawn(async move {
+        let _turn = turn;
+        client
+            .command::<serde_json::Value>("music/search", args)
+            .await
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("search task failed: {e}")))??;
+    let ma_elapsed = started.elapsed();
+    let ma_elapsed_ms = ma_elapsed.as_millis();
+    rewrite_image_urls(&mut data, &base_url);
     let count = |k: &str| {
         data.get(k)
             .and_then(|v| v.as_array())
@@ -588,6 +618,16 @@ pub async fn search(
         playlists = count("playlists"),
         "music search returned"
     );
+    let found = ["tracks", "artists", "albums", "playlists"]
+        .iter()
+        .map(|k| count(k))
+        .sum();
+    if ma_gave_up(ma_elapsed, found) {
+        return Err(AppError::Timeout(format!(
+            "MA search for {:?} came back empty after {ma_elapsed_ms} ms",
+            params.q
+        )));
+    }
     Ok(Json(data))
 }
 
@@ -818,6 +858,14 @@ mod tests {
             search_args("x", Some("podcast"), None)["media_types"],
             serde_json::json!(["artist", "album", "playlist", "track"])
         );
+    }
+
+    #[test]
+    fn an_empty_answer_at_mas_time_limit_is_a_timeout_not_no_results() {
+        use std::time::Duration;
+        assert!(ma_gave_up(Duration::from_millis(8_006), 0));
+        assert!(!ma_gave_up(Duration::from_millis(300), 0));
+        assert!(!ma_gave_up(Duration::from_millis(8_006), 20));
     }
 
     #[test]

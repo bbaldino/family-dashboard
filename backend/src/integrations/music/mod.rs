@@ -1,8 +1,9 @@
 pub mod browse;
-pub mod play_gate;
+pub mod pins;
 pub mod proxy;
 pub mod routes;
 pub mod sse;
+pub mod turn_gate;
 pub mod types;
 
 use axum::Router;
@@ -28,6 +29,12 @@ pub fn router(pool: SqlitePool) -> Router {
         .route("/players", axum::routing::get(routes::get_players))
         .route("/search", axum::routing::get(routes::search))
         .route("/recent", axum::routing::get(routes::get_recent))
+        .route(
+            "/pins",
+            axum::routing::get(pins::get_pins)
+                .put(pins::put_pin)
+                .delete(pins::delete_pin),
+        )
         .route("/top-tracks", axum::routing::get(routes::top_tracks))
         .route("/queue/{queue_id}", axum::routing::get(routes::get_queue))
         .route("/_debug/players", axum::routing::get(routes::debug_players))

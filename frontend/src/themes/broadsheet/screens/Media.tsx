@@ -60,10 +60,15 @@ const MIN_SEARCH_LENGTH = 2
  * both clear it below — since the item the open menu was anchored to may no
  * longer even be on screen once the body swaps to a different data set.
  */
+const SEARCH_DEBOUNCE_MS = 700
+
 export function Media() {
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState<MediaTab>('quick-dials')
-  const [debouncedQuery] = useDebounce(query.trim(), 250)
+  // Long enough to sit through the gaps between letters on the tablet's
+  // keyboard: at 250 ms every letter was its own search, and Music Assistant
+  // works through them one at a time (2026-12-12).
+  const [debouncedQuery] = useDebounce(query.trim(), SEARCH_DEBOUNCE_MS)
   const searching = debouncedQuery.length >= MIN_SEARCH_LENGTH
   const [showCentreSpread, setShowCentreSpread] = useState(false)
   const [openMenuUri, setOpenMenuUri] = useState<string | null>(null)

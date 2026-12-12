@@ -1,4 +1,4 @@
-export { defineIntegration } from './defineIntegration'
+export { ApiError, defineIntegration } from './defineIntegration'
 export type { FieldMeta, IntegrationDef, IntegrationApi, Integration } from './defineIntegration'
 export { useIntegrationQuery } from './useIntegrationQuery'
 export type { IntegrationQueryOptions } from './useIntegrationQuery'

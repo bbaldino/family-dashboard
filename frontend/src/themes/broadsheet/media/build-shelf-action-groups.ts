@@ -41,11 +41,15 @@ export function buildShelfActionGroups({
   play,
   navigate,
   onClose,
+  pin,
 }: {
   item: PlayableItem
   play: (uri: string, options?: PlayOptions) => void
   navigate: (path: string) => void
   onClose: () => void
+  /** Whether the item is pinned to Quick Dials, and the toggle — offered on
+   *  every card, so anything can be pinned and a pin unpinned (`usePins`). */
+  pin?: { pinned: boolean; onToggle: () => void }
 }): TrackActionsMenuGroup[] {
   const run = (fn: () => void) => {
     fn()
@@ -112,6 +116,17 @@ export function buildShelfActionGroups({
             ]
           : []),
       ],
+    },
+    {
+      label: 'Quick Dials',
+      items: pin
+        ? [
+            {
+              label: pin.pinned ? 'Unpin from Quick Dials' : 'Pin to Quick Dials',
+              onSelect: () => run(pin.onToggle),
+            },
+          ]
+        : [],
     },
   ]
 }

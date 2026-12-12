@@ -1,4 +1,5 @@
-//! One play at a time per queue, newest pick wins.
+//! Requests to MA that take turns, the newest winning: plays per queue
+//! (`routes::play`), and searches (`routes::search`).
 //!
 //! A play is one to three `play_media` calls (`routes::play_plan`), and a tap
 //! answered only when they've all landed. Several quick taps on the media page
@@ -17,6 +18,11 @@
 //! other Spotify play still starting, on any queue. Only plays to the same
 //! queue supersede each other: a tap on another speaker is someone else's
 //! pick, and waits rather than being dropped.
+//!
+//! Searches share one key and are all fresh picks: typed slowly on the
+//! tablet, every letter was its own search (2026-12-12), MA answered them one
+//! after another, and the waits grew until MA gave up on each with nothing.
+//! Now a search still waiting when a newer one arrives is dropped unsent.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,7 +31,7 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::OwnedMutexGuard;
 
 #[derive(Default)]
-pub struct PlayGate {
+pub struct TurnGate {
     queues: Mutex<HashMap<String, Arc<QueueGate>>>,
     sources: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
@@ -37,14 +43,14 @@ struct QueueGate {
 }
 
 /// A play's turn on its queue; the next play waits until this is dropped.
-pub struct PlayTurn {
+pub struct Turn {
     gate: Arc<QueueGate>,
     pick: Option<u64>,
     _turn: OwnedMutexGuard<()>,
     _source_turn: Option<OwnedMutexGuard<()>>,
 }
 
-impl PlayGate {
+impl TurnGate {
     /// Wait for `queue_id`'s turn. A `fresh_pick` claims its place as the
     /// newest pick on arrival, before waiting, so older plays still queued
     /// behind the current one see it at once. A play from a
@@ -54,7 +60,7 @@ impl PlayGate {
         queue_id: &str,
         fresh_pick: bool,
         single_stream_source: Option<&str>,
-    ) -> PlayTurn {
+    ) -> Turn {
         let gate = Arc::clone(
             self.queues
                 .lock()
@@ -79,7 +85,7 @@ impl PlayGate {
             }
             None => None,
         };
-        PlayTurn {
+        Turn {
             gate,
             pick,
             _turn: turn,
@@ -88,7 +94,7 @@ impl PlayGate {
     }
 }
 
-impl PlayTurn {
+impl Turn {
     /// False once a newer fresh pick has arrived for this queue. Always true
     /// for an enqueue, which nothing supersedes.
     pub fn is_current(&self) -> bool {
@@ -104,7 +110,7 @@ mod tests {
 
     #[tokio::test]
     async fn plays_to_a_queue_take_turns() {
-        let gate = Arc::new(PlayGate::default());
+        let gate = Arc::new(TurnGate::default());
         let first = gate.enter("kitchen", true, None).await;
 
         let waiting = tokio::spawn({
@@ -120,7 +126,7 @@ mod tests {
 
     #[tokio::test]
     async fn other_queues_do_not_wait() {
-        let gate = PlayGate::default();
+        let gate = TurnGate::default();
         let _kitchen = gate.enter("kitchen", true, None).await;
         let deck =
             tokio::time::timeout(Duration::from_millis(100), gate.enter("deck", true, None)).await;
@@ -129,7 +135,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_newer_fresh_pick_makes_the_older_one_stale_even_while_it_waits() {
-        let gate = Arc::new(PlayGate::default());
+        let gate = Arc::new(TurnGate::default());
         let first = gate.enter("kitchen", true, None).await;
         assert!(first.is_current());
 
@@ -153,7 +159,7 @@ mod tests {
 
     #[tokio::test]
     async fn enqueueing_neither_supersedes_nor_is_superseded() {
-        let gate = Arc::new(PlayGate::default());
+        let gate = Arc::new(TurnGate::default());
         let pick = gate.enter("kitchen", true, None).await;
         let add = tokio::spawn({
             let gate = Arc::clone(&gate);
@@ -173,7 +179,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_single_stream_source_takes_turns_across_queues() {
-        let gate = Arc::new(PlayGate::default());
+        let gate = Arc::new(TurnGate::default());
         let kitchen = gate.enter("kitchen", true, Some("spotify")).await;
 
         let deck = tokio::spawn({

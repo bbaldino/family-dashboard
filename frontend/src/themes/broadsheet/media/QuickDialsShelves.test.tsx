@@ -6,7 +6,14 @@ import { QuickDialsShelves } from './QuickDialsShelves'
 const useTopTracks = vi.hoisted(() => vi.fn())
 const useRecentlyPlayed = vi.hoisted(() => vi.fn())
 const useMusic = vi.hoisted(() => vi.fn())
-vi.mock('@/integrations/music', () => ({ useTopTracks, useRecentlyPlayed, useMusic }))
+const usePins = vi.hoisted(() => vi.fn(() => ({ data: [] as unknown[] })))
+vi.mock('@/integrations/music', () => ({
+  useTopTracks,
+  useRecentlyPlayed,
+  useMusic,
+  usePins,
+  usePinToggle: () => ({ isPinned: () => true, togglePin: () => {} }),
+}))
 
 const play = vi.fn()
 const noopMenu = { openMenuUri: null, onToggleMenu: vi.fn(), onCloseMenu: vi.fn() }
@@ -141,5 +148,42 @@ describe('QuickDialsShelves', () => {
     renderShelves({ onToggleMenu })
     fireEvent.click(screen.getByLabelText('Track actions'))
     expect(onToggleMenu).toHaveBeenCalledWith('frequently:u1')
+  })
+
+  describe('pinned', () => {
+    const tracks = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        uri: `t${i}`,
+        name: `Top ${i}`,
+        artist: 'A',
+        album: null,
+        image_url: null,
+        play_count: 1,
+      }))
+
+    it('shows pins first, as their own shelf, and they can be unpinned', () => {
+      usePins.mockReturnValue({
+        data: [{ uri: 'p1', media_type: 'playlist', name: 'Christmas Hits', image_url: null }],
+      })
+      useTopTracks.mockReturnValue({ data: tracks(12) })
+      useRecentlyPlayed.mockReturnValue({ data: [] })
+      renderShelves({ openMenuUri: 'pinned:p1' })
+      const kickers = screen.getAllByText(/^(Pinned|Frequently played)$/)
+      expect(kickers.map((k) => k.textContent)).toEqual(['Pinned', 'Frequently played'])
+      expect(screen.getAllByText('Christmas Hits').length).toBeGreaterThan(0)
+      expect(screen.getByText('Unpin from Quick Dials')).toBeInTheDocument()
+      // Room for the pins comes out of the shelves below: two rows, not three.
+      expect(screen.getByText('Top 7')).toBeInTheDocument()
+      expect(screen.queryByText('Top 8')).not.toBeInTheDocument()
+    })
+
+    it('keeps three rows for the shelves when nothing is pinned', () => {
+      usePins.mockReturnValue({ data: [] })
+      useTopTracks.mockReturnValue({ data: tracks(12) })
+      useRecentlyPlayed.mockReturnValue({ data: [] })
+      renderShelves()
+      expect(screen.queryByText('Pinned')).not.toBeInTheDocument()
+      expect(screen.getByText('Top 11')).toBeInTheDocument()
+    })
   })
 })
