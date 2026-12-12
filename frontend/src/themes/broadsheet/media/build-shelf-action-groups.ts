@@ -2,6 +2,7 @@ import type { PlayOptions } from '@/integrations/music'
 import type { PlayableItem } from './play'
 import { encodeUriParam } from './track-url'
 import type { TrackActionsMenuGroup } from './TrackActionsMenu'
+import { pinGroup, type PinToggle } from './pin-group'
 
 /**
  * The Play/Go-to groups for one Listening Room card's menu — the shelf/for-you/
@@ -49,7 +50,7 @@ export function buildShelfActionGroups({
   onClose: () => void
   /** Whether the item is pinned to Quick Dials, and the toggle — offered on
    *  every card, so anything can be pinned and a pin unpinned (`usePins`). */
-  pin?: { pinned: boolean; onToggle: () => void }
+  pin?: PinToggle
 }): TrackActionsMenuGroup[] {
   const run = (fn: () => void) => {
     fn()
@@ -117,16 +118,6 @@ export function buildShelfActionGroups({
           : []),
       ],
     },
-    {
-      label: 'Quick Dials',
-      items: pin
-        ? [
-            {
-              label: pin.pinned ? 'Unpin from Quick Dials' : 'Pin to Quick Dials',
-              onSelect: () => run(pin.onToggle),
-            },
-          ]
-        : [],
-    },
+    pinGroup(pin, run),
   ]
 }

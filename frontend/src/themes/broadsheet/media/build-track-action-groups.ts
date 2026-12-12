@@ -2,6 +2,7 @@ import type { ArtistTrack, PlayOptions } from '@/integrations/music'
 import { trackPlayOptions } from './track-play'
 import { encodeUriParam } from './track-url'
 import type { TrackActionsMenuGroup } from './TrackActionsMenu'
+import { pinGroup, type PinToggle } from './pin-group'
 
 /**
  * The six-action `Play`/`Go to` groups for one track's menu — identical
@@ -23,11 +24,14 @@ export function buildTrackActionGroups({
   play,
   navigate,
   onClose,
+  pin,
 }: {
   track: ArtistTrack
   play: (uri: string, options?: PlayOptions) => void
   navigate: (path: string) => void
   onClose: () => void
+  /** Pin the track to Quick Dials, or unpin it. */
+  pin?: PinToggle
 }): TrackActionsMenuGroup[] {
   const run = (fn: () => void) => {
     fn()
@@ -91,5 +95,6 @@ export function buildTrackActionGroups({
           : []),
       ],
     },
+    pinGroup(pin, run),
   ]
 }

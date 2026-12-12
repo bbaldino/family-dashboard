@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
+import { Pin, PinOff } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { MastheadFrame } from '@/themes/broadsheet/ui/MastheadFrame'
 import { mastheadKickerStyle } from '@/themes/broadsheet/ui/masthead-styles'
+import type { PinToggle } from './pin-group'
 
 const backButtonStyle = {
   all: 'unset' as const,
@@ -62,6 +64,7 @@ export function MusicPageMasthead({
   actionLabel,
   actionIcon,
   onAction,
+  pin,
 }: {
   kicker: string
   title: string
@@ -69,6 +72,9 @@ export function MusicPageMasthead({
   actionLabel: string
   actionIcon: ReactNode
   onAction: () => void
+  /** Pin this page's album or artist to Quick Dials, or unpin it — beside
+   *  the action, since the page itself is the item. */
+  pin?: PinToggle
 }) {
   const navigate = useNavigate()
 
@@ -100,9 +106,26 @@ export function MusicPageMasthead({
         </>
       }
       right={
-        <button type="button" onClick={onAction} style={actionButtonStyle}>
-          {actionIcon} {actionLabel}
-        </button>
+        <div className="flex items-end" style={{ gap: 10 }}>
+          {pin && (
+            <button
+              type="button"
+              aria-pressed={pin.pinned}
+              onClick={pin.onToggle}
+              style={{
+                ...backButtonStyle,
+                padding: '8px 14px',
+                ...(pin.pinned && { background: 'var(--ink)', color: 'var(--paper)' }),
+              }}
+            >
+              {pin.pinned ? <PinOff size={12} /> : <Pin size={12} />}
+              {pin.pinned ? 'Unpin' : 'Pin'}
+            </button>
+          )}
+          <button type="button" onClick={onAction} style={actionButtonStyle}>
+            {actionIcon} {actionLabel}
+          </button>
+        </div>
       }
     />
   )

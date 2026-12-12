@@ -5,7 +5,12 @@ import { Album } from './Album'
 
 const useAlbumDetail = vi.hoisted(() => vi.fn())
 const useMusic = vi.hoisted(() => vi.fn())
-vi.mock('@/integrations/music', () => ({ useAlbumDetail, useMusic }))
+const togglePin = vi.hoisted(() => vi.fn())
+vi.mock('@/integrations/music', () => ({
+  useAlbumDetail,
+  useMusic,
+  usePinToggle: () => ({ isPinned: () => false, togglePin }),
+}))
 
 const play = vi.fn()
 
@@ -145,6 +150,31 @@ describe('Album', () => {
     expect(play).toHaveBeenCalledWith(
       'spotify--x://album/1',
       expect.objectContaining({ mediaType: 'album' }),
+    )
+  })
+
+  it('pins the album itself from the masthead', () => {
+    togglePin.mockClear()
+    useAlbumDetail.mockReturnValue({ data: albumData, isLoading: false, error: null })
+    renderAlbum()
+    fireEvent.click(screen.getByRole('button', { name: 'Pin' }))
+    expect(togglePin).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uri: 'spotify--x://album/1',
+        media_type: 'album',
+        name: 'Push The Button',
+      }),
+    )
+  })
+
+  it('pins a track from its row menu', () => {
+    togglePin.mockClear()
+    useAlbumDetail.mockReturnValue({ data: albumData, isLoading: false, error: null })
+    renderAlbum()
+    fireEvent.click(screen.getAllByLabelText('Track actions')[0])
+    fireEvent.click(screen.getByText('Pin to Quick Dials'))
+    expect(togglePin).toHaveBeenCalledWith(
+      expect.objectContaining({ uri: 'spotify--x://track/1', media_type: 'track' }),
     )
   })
 })
