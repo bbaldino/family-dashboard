@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/bbaldino/family-dashboard/compare/v0.26.0...v0.27.0) (2026-12-12)
+
+
+### Features
+
+* **media:** search shows every type, with filters for more of one ([0e30b05](https://github.com/bbaldino/family-dashboard/commit/0e30b05e830d601f6f3a55e7b4ad72e4fa6a0e86))
+
 ## [0.26.0](https://github.com/bbaldino/family-dashboard/compare/v0.25.1...v0.26.0) (2026-12-12)
 
 
