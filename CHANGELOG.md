@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/bbaldino/family-dashboard/compare/v0.25.1...v0.26.0) (2026-12-12)
+
+
+### Features
+
+* **calendar:** tap any day for its events' end, place and notes ([f5295de](https://github.com/bbaldino/family-dashboard/commit/f5295de4ccc1784ddcf16514d37305180d01dd6d))
+
 ## [0.25.1](https://github.com/bbaldino/family-dashboard/compare/v0.25.0...v0.25.1) (2026-12-09)
 
 
