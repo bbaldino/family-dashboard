@@ -12,6 +12,7 @@ export { useArtistDetail } from './useArtistDetail'
 export type { ArtistDetail, ArtistTrack, ArtistAlbumSummary, TrackArtist } from './useArtistDetail'
 export { useTopTracks, useRecentlyPlayed, usePlaylists } from './useQuickDials'
 export { useSearch, FILTERED_SEARCH_LIMIT } from './useSearch'
+export { usePins, usePinToggle } from './usePins'
 export { useForYou } from './useForYou'
 export type { CuratedPlaylist } from './useForYou'
 export { usePlayers, usePlayerOptions, useGroupTopology, normalizePlayer } from './usePlayers'
@@ -32,5 +33,6 @@ export type {
   SearchType,
   SearchItem,
   RecentItem,
+  PinnedItem,
   Playlist,
 } from './types'

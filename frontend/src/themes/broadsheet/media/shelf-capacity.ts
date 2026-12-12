@@ -30,6 +30,14 @@
  */
 export const FREQUENTLY_PLAYED_MAX_ROWS = 3
 export const RECENTLY_PLAYED_MAX_ROWS = 3
+/** With anything pinned, Quick Dials shows up to two rows of pins above
+ *  two of Frequently and one of Recently played: five rows, since the Pinned
+ *  shelf's own kicker costs most of a sixth. Measured live with eight pins
+ *  (2026-12-12): six rows here pushed the Playlists shelf 81px past the
+ *  column's foot. */
+export const PINNED_MAX_ROWS = 2
+export const FREQUENTLY_PLAYED_WITH_PINS_MAX_ROWS = 2
+export const RECENTLY_PLAYED_WITH_PINS_MAX_ROWS = 1
 export const FOR_YOU_MAX_ROWS = 2
 /** Rows of one type when a search is filtered to it. The all-types view is
  *  one row per type (`SearchResultsPanel`). */

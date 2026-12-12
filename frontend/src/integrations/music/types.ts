@@ -83,6 +83,18 @@ export interface SearchItem {
   media_type: string
 }
 
+/** An item pinned to Quick Dials (`usePins`), as the backend stores it. */
+export interface PinnedItem {
+  uri: string
+  media_type: string
+  name: string
+  artist?: string | null
+  album?: string | null
+  image_url?: string | null
+  artist_uri?: string | null
+  album_uri?: string | null
+}
+
 export interface RecentItem {
   name: string
   uri: string

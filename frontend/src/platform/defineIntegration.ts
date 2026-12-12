@@ -14,7 +14,9 @@ export interface IntegrationDef<T extends z.ZodObject<z.ZodRawShape>> {
 }
 
 export interface IntegrationApi {
-  get: <R>(path: string) => Promise<R>
+  /** `signal` lets a caller abandon the request — react-query hands its
+   *  query functions one, aborted when nothing wants the answer any more. */
+  get: <R>(path: string, options?: { signal?: AbortSignal }) => Promise<R>
   post: <R>(path: string, body: unknown) => Promise<R>
   put: <R>(path: string, body: unknown) => Promise<R>
   /**
@@ -35,12 +37,23 @@ export interface Integration<T extends z.ZodObject<z.ZodRawShape>> extends Integ
   api: IntegrationApi
 }
 
+/** A request the backend answered with an error, keeping its status so a
+ *  caller can tell a timeout (504) from any other failure. */
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function apiRequest<R>(baseUrl: string, path: string, options?: RequestInit): Promise<R> {
   const url = `${baseUrl}${path}`
   const resp = await fetch(url, options)
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({}))
-    throw new Error(err.error || `${url} failed with ${resp.status}`)
+    throw new ApiError(err.error || `${url} failed with ${resp.status}`, resp.status)
   }
   if (resp.status === 204) return undefined as R
   const text = await resp.text()
@@ -55,7 +68,8 @@ export function defineIntegration<T extends z.ZodObject<z.ZodRawShape>>(
   return {
     ...def,
     api: {
-      get: <R>(path: string) => apiRequest<R>(baseUrl, path),
+      get: <R>(path: string, options?: { signal?: AbortSignal }) =>
+        apiRequest<R>(baseUrl, path, options),
       post: <R>(path: string, body: unknown) =>
         apiRequest<R>(baseUrl, path, {
           method: 'POST',

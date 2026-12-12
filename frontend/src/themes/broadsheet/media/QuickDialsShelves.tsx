@@ -1,15 +1,28 @@
 import { useNavigate } from 'react-router-dom'
-import { useMusic, useTopTracks, useRecentlyPlayed } from '@/integrations/music'
-import type { TopTrack, RecentItem } from '@/integrations/music'
+import {
+  useMusic,
+  useTopTracks,
+  useRecentlyPlayed,
+  usePins,
+  usePinToggle,
+} from '@/integrations/music'
+import type { TopTrack, RecentItem, PinnedItem } from '@/integrations/music'
 import { ShelfSection } from './ShelfSection'
 import type { ShelfCardItem } from './ShelfCard'
 import type { PlayableItem } from './play'
-import { playOptionsFor } from './play'
+import { playOptionsFor, toPinnedItem } from './play'
 import { buildShelfActionGroups } from './build-shelf-action-groups'
 import { typeLabel } from './labels'
-import { FREQUENTLY_PLAYED_MAX_ROWS, RECENTLY_PLAYED_MAX_ROWS } from './shelf-capacity'
+import {
+  FREQUENTLY_PLAYED_MAX_ROWS,
+  PINNED_MAX_ROWS,
+  RECENTLY_PLAYED_MAX_ROWS,
+  FREQUENTLY_PLAYED_WITH_PINS_MAX_ROWS,
+  RECENTLY_PLAYED_WITH_PINS_MAX_ROWS,
+} from './shelf-capacity'
 
-/** The "Quick Dials" tab content: the two shelves, mock `media.jsx:131-169`.
+/** The "Quick Dials" tab content: the two shelves, mock `media.jsx:131-169`,
+ *  under whatever has been pinned from any card's menu (`usePins`).
  *  Every hook here can boot with no data on a cold cache — both `useQuery`
  *  calls return `data: undefined` until their first fetch resolves, and
  *  `ShelfSection` already renders nothing for an empty list, so this needs
@@ -30,9 +43,11 @@ export function QuickDialsShelves({
   onCloseMenu: () => void
 }) {
   const { play } = useMusic()
+  const { isPinned, togglePin } = usePinToggle()
   const navigate = useNavigate()
   const { data: topTracks } = useTopTracks()
   const { data: recent } = useRecentlyPlayed()
+  const { data: pins } = usePins()
 
   /**
    * The card's identity has to include which shelf it is in, not just the
@@ -54,10 +69,39 @@ export function QuickDialsShelves({
         onToggle: () => onToggleMenu(cardId),
         kicker: typeLabel(playable.mediaType),
         title: playable.name,
-        groups: buildShelfActionGroups({ item: playable, play, navigate, onClose: onCloseMenu }),
+        groups: buildShelfActionGroups({
+          item: playable,
+          play,
+          navigate,
+          onClose: onCloseMenu,
+          pin: {
+            pinned: isPinned(playable.uri),
+            onToggle: () => togglePin(toPinnedItem(playable)),
+          },
+        }),
       },
     }
   }
+
+  const pinnedItems: ShelfCardItem[] = (pins ?? []).map((pin: PinnedItem) =>
+    toCardItem(
+      'pinned',
+      {
+        uri: pin.uri,
+        mediaType: pin.media_type,
+        name: pin.name,
+        artist: pin.artist,
+        artistUri: pin.artist_uri,
+        album: pin.album,
+        albumUri: pin.album_uri,
+        imageUrl: pin.image_url,
+      },
+      pin.artist ?? typeLabel(pin.media_type),
+    ),
+  )
+  // Pins take rows from the two shelves below rather than adding to the
+  // column's measured six (`shelf-capacity.ts`).
+  const hasPins = pinnedItems.length > 0
 
   const frequentlyItems: ShelfCardItem[] = (topTracks ?? []).map((track: TopTrack) =>
     toCardItem(
@@ -93,7 +137,7 @@ export function QuickDialsShelves({
     ),
   )
 
-  if (frequentlyItems.length === 0 && recentlyItems.length === 0) {
+  if (!hasPins && frequentlyItems.length === 0 && recentlyItems.length === 0) {
     return (
       <div
         style={{
@@ -110,16 +154,17 @@ export function QuickDialsShelves({
 
   return (
     <>
+      <ShelfSection title="Pinned" items={pinnedItems} maxRows={PINNED_MAX_ROWS} />
       <ShelfSection
         title="Frequently played"
         items={frequentlyItems}
-        maxRows={FREQUENTLY_PLAYED_MAX_ROWS}
+        maxRows={hasPins ? FREQUENTLY_PLAYED_WITH_PINS_MAX_ROWS : FREQUENTLY_PLAYED_MAX_ROWS}
       />
       <ShelfSection
         title="Recently played"
         titleColor="var(--ink-muted)"
         items={recentlyItems}
-        maxRows={RECENTLY_PLAYED_MAX_ROWS}
+        maxRows={hasPins ? RECENTLY_PLAYED_WITH_PINS_MAX_ROWS : RECENTLY_PLAYED_MAX_ROWS}
       />
     </>
   )

@@ -32,6 +32,8 @@ vi.mock('@/integrations/music', async (importOriginal) => ({
   useSearch,
   useQueue,
   getImageUrl,
+  usePins: () => ({ data: [] }),
+  usePinToggle: () => ({ isPinned: () => false, togglePin: () => {} }),
 }))
 
 const play = vi.fn()

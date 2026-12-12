@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useMusic, useSearch, getImageUrl } from '@/integrations/music'
+import { ApiError } from '@/platform'
+import { useMusic, useSearch, getImageUrl, usePinToggle } from '@/integrations/music'
 import type { SearchItem, SearchResults, SearchType } from '@/integrations/music'
 import { Kicker } from '@/themes/broadsheet/ui/Kicker'
 import { ShelfGrid } from './ShelfGrid'
 import type { ShelfCardItem } from './ShelfCard'
-import { playOptionsFor } from './play'
+import { playOptionsFor, toPinnedItem } from './play'
 import { buildShelfActionGroups } from './build-shelf-action-groups'
 import { typeLabel } from './labels'
 import { SEARCH_FILTERED_MAX_ROWS } from './shelf-capacity'
@@ -51,7 +52,9 @@ const noteStyle = {
  * included) never showed (Brian, 2026-12-12). A filter button above, or a
  * section's "More", shows one type alone, fetched afresh with many more of
  * it (`useSearch`'s `type`). Switching filters only changes which cached
- * search is read, so quick taps fetch each type at most once.
+ * search is read, so quick taps fetch each type at most once. A search that
+ * failed — Music Assistant giving up on a busy search comes back as a 504 —
+ * says so, with a way to ask again, rather than leaving the column blank.
  *
  * Each card's menu is built per-item by `build-shelf-action-groups.ts`,
  * which is what keeps "Go to album" off an album's own row and drops the
@@ -69,9 +72,10 @@ export function SearchResultsPanel({
   onCloseMenu: () => void
 }) {
   const { play } = useMusic()
+  const { isPinned, togglePin } = usePinToggle()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<SearchType | null>(null)
-  const { data: results, isFetching } = useSearch(query, filter ?? undefined)
+  const { data: results, isFetching, error, refetch } = useSearch(query, filter ?? undefined)
 
   const toCard = (item: SearchItem): ShelfCardItem => {
     const imageUrl = getImageUrl(item.image)
@@ -96,7 +100,16 @@ export function SearchResultsPanel({
         onToggle: () => onToggleMenu(item.uri),
         kicker: typeLabel(item.media_type),
         title: item.name,
-        groups: buildShelfActionGroups({ item: playable, play, navigate, onClose: onCloseMenu }),
+        groups: buildShelfActionGroups({
+          item: playable,
+          play,
+          navigate,
+          onClose: onCloseMenu,
+          pin: {
+            pinned: isPinned(playable.uri),
+            onToggle: () => togglePin(toPinnedItem(playable)),
+          },
+        }),
       },
     }
   }
@@ -124,7 +137,30 @@ export function SearchResultsPanel({
           </button>
         ))}
       </div>
-      {!results ? (
+      {!results && error && !isFetching ? (
+        <div className="flex items-baseline" style={{ gap: 14 }}>
+          <span style={noteStyle}>
+            {error instanceof ApiError && error.status === 504
+              ? 'Search took too long.'
+              : 'Search didn’t work.'}
+          </span>
+          <button
+            type="button"
+            // Not cancelling: a second tap while it runs joins that search.
+            onClick={() => void refetch({ cancelRefetch: false })}
+            style={{
+              ...filterStyle,
+              fontFamily: 'var(--font-mono)',
+              fontSize: 10,
+              letterSpacing: '0.22em',
+              color: 'var(--rust)',
+              paddingBottom: 0,
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      ) : !results ? (
         isFetching && (
           <div
             style={{

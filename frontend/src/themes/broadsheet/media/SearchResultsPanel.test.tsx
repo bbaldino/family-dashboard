@@ -1,12 +1,19 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { ApiError } from '@/platform'
 import { SearchResultsPanel } from './SearchResultsPanel'
 
 const useSearch = vi.hoisted(() => vi.fn())
 const useMusic = vi.hoisted(() => vi.fn())
 const getImageUrl = vi.hoisted(() => vi.fn(() => null))
-vi.mock('@/integrations/music', () => ({ useSearch, useMusic, getImageUrl }))
+const togglePin = vi.hoisted(() => vi.fn())
+vi.mock('@/integrations/music', () => ({
+  useSearch,
+  useMusic,
+  getImageUrl,
+  usePinToggle: () => ({ isPinned: (uri: string) => uri === 'pinned-uri', togglePin }),
+}))
 
 const play = vi.fn()
 const emptyResults = { tracks: [], artists: [], albums: [], playlists: [] }
@@ -232,5 +239,53 @@ describe('SearchResultsPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Artists' }))
       expect(screen.getByText(/no artists for/i)).toBeInTheDocument()
     })
+  })
+
+  describe('when the search fails', () => {
+    it('says it took too long on a timeout, and asks again from Try again', () => {
+      const refetch = vi.fn()
+      useSearch.mockReturnValue({
+        data: undefined,
+        isFetching: false,
+        error: new ApiError('timed out', 504),
+        refetch,
+      })
+      renderPanel({ query: 'classic christmas' })
+      expect(screen.getByText('Search took too long.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refetch).toHaveBeenCalledWith({ cancelRefetch: false })
+    })
+
+    it('says it didn’t work on any other failure', () => {
+      useSearch.mockReturnValue({
+        data: undefined,
+        isFetching: false,
+        error: new ApiError('boom', 500),
+        refetch: vi.fn(),
+      })
+      renderPanel({ query: 'classic christmas' })
+      expect(screen.getByText('Search didn’t work.')).toBeInTheDocument()
+    })
+  })
+
+  it('pins a result to Quick Dials from its menu, and offers to unpin one already pinned', () => {
+    useSearch.mockReturnValue({
+      data: {
+        ...emptyResults,
+        playlists: [
+          { name: 'Christmas Hits', uri: 'p1', media_type: 'playlist', image: null },
+          { name: 'Chill Vibes', uri: 'pinned-uri', media_type: 'playlist', image: null },
+        ],
+      },
+      isFetching: false,
+    })
+    const { unmount } = renderPanel({ query: 'christmas', openMenuUri: 'p1' })
+    fireEvent.click(screen.getByText('Pin to Quick Dials'))
+    expect(togglePin).toHaveBeenCalledWith(
+      expect.objectContaining({ uri: 'p1', media_type: 'playlist', name: 'Christmas Hits' }),
+    )
+    unmount()
+    renderPanel({ query: 'christmas', openMenuUri: 'pinned-uri' })
+    expect(screen.getByText('Unpin from Quick Dials')).toBeInTheDocument()
   })
 })

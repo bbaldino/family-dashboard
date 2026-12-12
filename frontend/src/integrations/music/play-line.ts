@@ -9,7 +9,7 @@
  * everything waiting (it would replace the queue anyway), while an enqueue
  * (`next`/`add`) joins the line, since adding three songs means all three.
  *
- * The backend holds the same rule per speaker (`play_gate.rs`); this side
+ * The backend holds the same rule per speaker (`turn_gate.rs`); this side
  * keeps the dropped taps off the network at all.
  */
 export function createPlayLine<T>(send: (item: T) => Promise<void>, onIdle: () => void) {

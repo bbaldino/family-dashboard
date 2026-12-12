@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom'
-import { useMusic, useForYou, getImageUrl } from '@/integrations/music'
+import { useMusic, useForYou, getImageUrl, usePinToggle } from '@/integrations/music'
 import type { CuratedPlaylist } from '@/integrations/music'
 import { ShelfSection } from './ShelfSection'
 import type { ShelfCardItem } from './ShelfCard'
-import { playOptionsFor } from './play'
+import { playOptionsFor, toPinnedItem } from './play'
 import { buildShelfActionGroups } from './build-shelf-action-groups'
 import { typeLabel } from './labels'
 import { FOR_YOU_MAX_ROWS } from './shelf-capacity'
@@ -28,6 +28,7 @@ export function ForYouShelf({
   onCloseMenu: () => void
 }) {
   const { play } = useMusic()
+  const { isPinned, togglePin } = usePinToggle()
   const navigate = useNavigate()
   const { data: playlists } = useForYou()
 
@@ -45,7 +46,16 @@ export function ForYouShelf({
         onToggle: () => onToggleMenu(playlist.uri),
         kicker: typeLabel('playlist'),
         title: playlist.name,
-        groups: buildShelfActionGroups({ item: playable, play, navigate, onClose: onCloseMenu }),
+        groups: buildShelfActionGroups({
+          item: playable,
+          play,
+          navigate,
+          onClose: onCloseMenu,
+          pin: {
+            pinned: isPinned(playable.uri),
+            onToggle: () => togglePin(toPinnedItem(playable)),
+          },
+        }),
       },
     }
   })
