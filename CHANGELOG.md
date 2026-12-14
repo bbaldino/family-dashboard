@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/bbaldino/family-dashboard/compare/v0.29.0...v0.30.0) (2026-12-14)
+
+
+### Features
+
+* **cars:** the Garage — fuel and press-and-hold remote start for both cars ([83008a3](https://github.com/bbaldino/family-dashboard/commit/83008a34ff9e5d2b9cef9fe58facd28c655bf827))
+
 ## [0.29.0](https://github.com/bbaldino/family-dashboard/compare/v0.28.0...v0.29.0) (2026-12-12)
 
 
