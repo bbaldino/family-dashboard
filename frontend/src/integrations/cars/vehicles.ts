@@ -60,7 +60,10 @@ export const ACCORD = {
   cabin: `sensor.${AC}_cabin_temperature`,
   oilLife: `sensor.${AC}_oil_life`,
   lock: `lock.${AC}_doors`,
-  engineRunning: `binary_sensor.${AC}_remote_engine_running`,
+  /** Honda's own phrase for the remote start: "OFF" idle, "ENGINE START IG
+   *  RUN" once started. hondalink's `remote_engine_running` binary sensor
+   *  compares this same field to "ON", so it never turns on. */
+  engineStatus: `sensor.${AC}_remote_engine_status`,
   climate: `climate.${AC}_climate`,
   startEngine: `button.${AC}_start_engine`,
   stopEngine: `button.${AC}_stop_engine`,

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** The car controls lucide has no drawing for — windscreen and rear-window
- *  defrost, the steering wheel, a car seat — in lucide's own 24-box, stroke
+ *  defrost, the steering wheel, a car seat, a car door — in lucide's own 24-box, stroke
  *  and caps so they sit beside its icons. */
 function Icon({ size, children }: { size: number; children: ReactNode }) {
   return (
@@ -53,6 +53,17 @@ export function SeatIcon({ size = 24 }: { size?: number }) {
   return (
     <Icon size={size}>
       <path d="M7 3v10h10l2 8M7 13l-2 8M9 3h2v8" />
+    </Icon>
+  )
+}
+
+/** A car's front door from the side: the window, and the handle. */
+export function CarDoorIcon({ size = 24 }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M4 21V11l5-7h11v17z" />
+      <path d="M7 11l3.5-4.5H17V11z" />
+      <path d="M14 14.5h3" />
     </Icon>
   )
 }

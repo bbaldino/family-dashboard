@@ -87,9 +87,18 @@ function windowsReading(values: (boolean | null)[]): Reading {
   return { label: 'Windows', value: 'All up', tone: 'ok' }
 }
 
-/** When a running engine started: the entity's last change into "on". */
-function since(e: EntityState | undefined): Date | null {
-  if (e?.state !== 'on' || !e.last_changed) return null
+/** Honda's remote-start status as running or not. Only "OFF" has been seen
+ *  idle and "ENGINE START IG RUN" running, so any start or run phrase counts
+ *  and anything else — a stop, unknown — doesn't. */
+function hondaRunning(e: EntityState | undefined): boolean {
+  const status = e?.state.toUpperCase() ?? ''
+  return /\b(START|RUN)\b/.test(status) && !/\b(STOP|OFF)\b/.test(status)
+}
+
+/** When a running engine started: the entity's last change, which was into
+ *  its running state. */
+function since(e: EntityState | undefined, running: boolean): Date | null {
+  if (!running || !e?.last_changed) return null
   const t = new Date(e.last_changed)
   return Number.isNaN(t.getTime()) ? null : t
 }
@@ -132,7 +141,7 @@ export function santaFeView(entities: Entities): CarView {
     // Blue Link runs the climate off the engine; either reading on means the
     // remote start is running.
     running: on(engine) === true || on(climate) === true,
-    runningSince: since(engine) ?? since(climate),
+    runningSince: since(engine, on(engine) === true) ?? since(climate, on(climate) === true),
     tempRange: tempRange(e(SANTA_FE.climateControl), { min: 62, max: 82 }),
     runTime: { adjustable: true, min: 1, max: 30 },
   }
@@ -143,7 +152,8 @@ export function accordView(entities: Entities): CarView {
   const lock = e(ACCORD.lock)?.state
   const cabin = num(e(ACCORD.cabin))
   const oil = num(e(ACCORD.oilLife))
-  const engine = e(ACCORD.engineRunning)
+  const engine = e(ACCORD.engineStatus)
+  const running = hondaRunning(engine)
 
   return {
     id: 'accord',
@@ -171,8 +181,8 @@ export function accordView(entities: Entities): CarView {
         tone: oil !== null && oil <= 15 ? 'warn' : undefined,
       },
     ],
-    running: on(engine) === true,
-    runningSince: since(engine),
+    running,
+    runningSince: since(engine, running),
     tempRange: tempRange(e(ACCORD.climate), { min: 61, max: 82 }),
     runTime: { adjustable: false, minutes: ACCORD_RUN_MINUTES },
   }

@@ -35,7 +35,7 @@ function seed() {
     'sensor.2026_accord_sedan_range': s('372'),
     'sensor.2026_accord_sedan_last_update': s('2026-12-13T21:10:02Z'),
     'lock.2026_accord_sedan_doors': s('unlocked'),
-    'binary_sensor.2026_accord_sedan_remote_engine_running': s('on', {
+    'sensor.2026_accord_sedan_remote_engine_status': s('ENGINE START IG RUN', {
       last_changed: '2026-12-14T15:52:00Z',
     }),
   }
@@ -67,11 +67,12 @@ describe('Cars', () => {
     expect(column('Accord Hybrid').getByText('372 miles of range')).toBeInTheDocument()
   })
 
-  it('shows the Santa Fe locked, from its sensor, behind a hold to unlock', () => {
+  it('shows the Santa Fe’s doors locked, from its sensor, behind a hold to unlock', () => {
     render(<Cars />)
-    expect(
-      column('Santa Fe Hybrid').getByRole('button', { name: 'Hold to unlock the Santa Fe' }),
-    ).toBeInTheDocument()
+    const unlock = column('Santa Fe Hybrid').getByRole('button', {
+      name: 'Hold to unlock the Santa Fe’s doors',
+    })
+    expect(unlock).toHaveTextContent('Doors locked')
   })
 
   it('starts the Santa Fe on a hold, and not on a tap', async () => {
@@ -110,6 +111,24 @@ describe('Cars', () => {
     expect(column('Santa Fe Hybrid').queryByText(/Starting the Santa Fe/)).toBeNull()
   })
 
+  it('confirms a start that went through, before the car reports it running', async () => {
+    render(<Cars />)
+    hold(column('Santa Fe Hybrid').getByRole('button', { name: 'Hold to start the Santa Fe' }))
+    await act(async () => {})
+    const band = column('Santa Fe Hybrid').getByRole('status')
+    expect(band).toHaveTextContent('Started · 7:55')
+    expect(band).toHaveTextContent('waiting for the car to say it’s running')
+    expect(column('Santa Fe Hybrid').getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+
+  it('says a run should be over once its time is up, rather than counting on', () => {
+    vi.setSystemTime(new Date('2026-12-14T16:30:00Z'))
+    render(<Cars />)
+    expect(column('Accord Hybrid').getByRole('status')).toHaveTextContent(
+      'should have shut off by now',
+    )
+  })
+
   it('says when a start failed, in the car’s own words', async () => {
     callService.mockRejectedValueOnce({ code: 'home_assistant_error', message: 'Vehicle asleep' })
     render(<Cars />)
@@ -123,6 +142,7 @@ describe('Cars', () => {
   it('shows a running car with its time left and a Stop that is a tap', async () => {
     render(<Cars />)
     const accord = column('Accord Hybrid')
+    expect(accord.getByRole('status')).toHaveTextContent(/Running · started/)
     expect(accord.getByText(/about 7 min left/)).toBeInTheDocument()
     fireEvent.click(accord.getByRole('button', { name: 'Stop' }))
     await act(async () => {})
@@ -138,7 +158,9 @@ describe('Cars', () => {
 
   it('locks an unlocked car on a tap', async () => {
     render(<Cars />)
-    fireEvent.click(column('Accord Hybrid').getByRole('button', { name: 'Lock the Accord' }))
+    const lock = column('Accord Hybrid').getByRole('button', { name: 'Lock the Accord’s doors' })
+    expect(lock).toHaveTextContent('Doors unlocked')
+    fireEvent.click(lock)
     await act(async () => {})
     expect(callService).toHaveBeenCalledWith(
       'lock',
