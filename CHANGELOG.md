@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.1](https://github.com/bbaldino/family-dashboard/compare/v0.30.0...v0.30.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **cars:** show the Accord running, confirm starts, and name the lock as the doors ([d22c35a](https://github.com/bbaldino/family-dashboard/commit/d22c35a218b678501426840e37f4c52ba25c5c1c))
+
 ## [0.30.0](https://github.com/bbaldino/family-dashboard/compare/v0.29.0...v0.30.0) (2026-12-14)
 
 
