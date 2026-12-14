@@ -10,6 +10,7 @@ import { Artist } from './screens/Artist'
 import { Sports } from './screens/Sports'
 import { Cameras } from './screens/Cameras'
 import { Health } from './screens/Health'
+import { Cars } from './screens/Cars'
 import { broadsheetCanvas } from './canvas'
 import { BroadsheetLayout } from './layout/BroadsheetLayout'
 
@@ -27,6 +28,7 @@ export const broadsheetTheme: ThemeModule = {
     sports: Sports,
     cameras: Cameras,
     health: Health,
+    cars: Cars,
   },
   overlays: [DoorbellRingListener],
 }

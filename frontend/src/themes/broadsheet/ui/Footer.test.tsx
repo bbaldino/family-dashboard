@@ -17,7 +17,7 @@ describe('Footer', () => {
         <Footer />
       </MemoryRouter>,
     )
-    for (const label of ['Home', 'Calendar', 'Media', 'Cameras', 'Health']) {
+    for (const label of ['Home', 'Calendar', 'Media', 'Cars', 'Cameras', 'Health']) {
       expect(screen.getByText(label)).toBeInTheDocument()
     }
   })
