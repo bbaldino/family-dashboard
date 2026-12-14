@@ -14,4 +14,5 @@ export const ROUTE_PATHS: Record<ScreenKey, string> = {
   sports: 'sports',
   cameras: 'cameras',
   health: 'health',
+  cars: 'cars',
 }

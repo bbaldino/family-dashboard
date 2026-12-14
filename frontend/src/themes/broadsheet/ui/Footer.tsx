@@ -11,6 +11,7 @@ const NAV_ITEMS: { key: ScreenKey; label: string }[] = [
   { key: 'calendar', label: 'Calendar' },
   { key: 'media', label: 'Media' },
   { key: 'sports', label: 'Sports' },
+  { key: 'cars', label: 'Cars' },
   { key: 'cameras', label: 'Cameras' },
   { key: 'health', label: 'Health' },
 ]

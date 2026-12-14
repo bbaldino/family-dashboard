@@ -11,7 +11,7 @@ describe('broadsheetTheme', () => {
     })
   })
 
-  it('ships Home, the Datebook (calendar), Media, The Record, The Profile, the Sporting Page (sports), Cameras, and Health in this phase', () => {
+  it('ships Home, the Datebook (calendar), Media, The Record, The Profile, the Sporting Page (sports), Cameras, Health, and the Garage (cars) in this phase', () => {
     expect(Object.keys(broadsheetTheme.screens)).toEqual([
       'home',
       'calendar',
@@ -21,6 +21,7 @@ describe('broadsheetTheme', () => {
       'sports',
       'cameras',
       'health',
+      'cars',
     ])
   })
 })
