@@ -42,7 +42,7 @@ const ACCORD: Entities = {
   'sensor.2026_accord_sedan_cabin_temperature': s('82.4'),
   'sensor.2026_accord_sedan_oil_life': s('100'),
   'lock.2026_accord_sedan_doors': s('locked'),
-  'binary_sensor.2026_accord_sedan_remote_engine_running': s('off'),
+  'sensor.2026_accord_sedan_remote_engine_status': s('OFF'),
   'climate.2026_accord_sedan_climate': s('off', { attributes: { min_temp: 61, max_temp: 82 } }),
   'binary_sensor.2026_accord_sedan_any_door_open': s('off'),
   'binary_sensor.2026_accord_sedan_trunk_open': s('off'),
@@ -142,6 +142,31 @@ describe('accordView', () => {
       { label: 'Cabin', value: '82°', unit: 'F' },
       { label: 'Oil life', value: '100', unit: '%', tone: undefined },
     ])
+  })
+
+  it('is running once Honda reports the remote start, since it started', () => {
+    // As the Accord reported its first remote start, 2026-12-14.
+    const view = accordView({
+      ...ACCORD,
+      'sensor.2026_accord_sedan_remote_engine_status': s('ENGINE START IG RUN', {
+        last_changed: '2026-12-14T18:55:25Z',
+      }),
+    })
+    expect(view.running).toBe(true)
+    expect(view.runningSince).toEqual(new Date('2026-12-14T18:55:25Z'))
+  })
+
+  it('is not running when Honda reports it off, stopped or not at all', () => {
+    for (const state of ['OFF', 'ENGINE STOP', 'unknown', 'unavailable']) {
+      const view = accordView({
+        ...ACCORD,
+        'sensor.2026_accord_sedan_remote_engine_status': s(state, {
+          last_changed: '2026-12-14T18:55:25Z',
+        }),
+      })
+      expect(view.running, state).toBe(false)
+      expect(view.runningSince, state).toBeNull()
+    }
   })
 
   it('treats an unknown lock as unknown', () => {

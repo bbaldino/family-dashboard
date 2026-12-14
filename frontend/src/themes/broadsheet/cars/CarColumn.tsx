@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Lock, LockOpen, Power, RotateCw } from 'lucide-react'
+import { Power, RotateCw } from 'lucide-react'
 import type { CarControl, Reading } from '@/integrations/cars'
 import { ClimatePanel } from './ClimatePanel'
 import { HoldButton } from './HoldButton'
+import { CarDoorIcon } from './icons'
 import { clockTime, isStale, minutesLeft, updatedText } from './car-text'
 import { useClimateSettings } from './useClimateSettings'
 
@@ -78,13 +79,14 @@ function CarHead({ car, now }: { car: CarControl; now: Date }) {
   )
 }
 
-/** Lock is a tap; unlock is a hold, like the start — an unlocked car is the
- *  one thing here worse than a running one. */
+/** The car's door locks — named as doors, with a door, so it can't be read
+ *  as locking the screen. Lock is a tap; unlock is a hold, like the start —
+ *  an unlocked car is the one thing here worse than a running one. */
 function LockControl({ car }: { car: CarControl }) {
   const { view, pending } = car
   const box: CSSProperties = {
     ...mono,
-    width: 172,
+    width: 230,
     fontSize: 13,
     letterSpacing: '0.16em',
   }
@@ -117,7 +119,7 @@ function LockControl({ car }: { car: CarControl }) {
             color: 'var(--ink-muted)',
           }}
         >
-          {pending === 'lock' ? 'Locking…' : 'Unlocking…'}
+          {pending === 'lock' ? 'Locking doors…' : 'Unlocking doors…'}
         </div>
         {caption('Waiting on the car')}
       </div>
@@ -128,7 +130,7 @@ function LockControl({ car }: { car: CarControl }) {
     return (
       <div>
         <HoldButton
-          ariaLabel={`Hold to unlock the ${view.shortName}`}
+          ariaLabel={`Hold to unlock the ${view.shortName}’s doors`}
           onHold={car.unlock}
           disabled={pending !== null}
           height={56}
@@ -137,12 +139,12 @@ function LockControl({ car }: { car: CarControl }) {
           style={box}
           label={
             <>
-              <Lock size={20} />
-              Locked
+              <CarDoorIcon size={22} />
+              Doors locked
             </>
           }
         />
-        {caption('Hold to unlock')}
+        {caption('Hold to unlock the doors')}
       </div>
     )
   }
@@ -151,7 +153,7 @@ function LockControl({ car }: { car: CarControl }) {
     <div>
       <button
         type="button"
-        aria-label={`Lock the ${view.shortName}`}
+        aria-label={`Lock the ${view.shortName}’s doors`}
         onClick={car.lock}
         disabled={pending !== null}
         style={{
@@ -168,10 +170,10 @@ function LockControl({ car }: { car: CarControl }) {
           gap: 10,
         }}
       >
-        <LockOpen size={20} />
-        {view.locked === false ? 'Unlocked' : 'Lock'}
+        <CarDoorIcon size={22} />
+        {view.locked === false ? 'Doors unlocked' : 'Lock doors'}
       </button>
-      {caption('Tap to lock')}
+      {caption('Tap to lock the doors')}
     </div>
   )
 }
@@ -401,11 +403,52 @@ function StartBar({
     return <Band kicker="Sent to the car" text={`Stopping the ${view.shortName}…`} />
   }
 
+  const stopButton = (
+    <button
+      type="button"
+      onClick={car.stop}
+      disabled={pending !== null}
+      style={{
+        all: 'unset',
+        cursor: 'pointer',
+        width: 170,
+        borderLeft: '1px solid #4a423b',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+        ...mono,
+        fontSize: 15,
+        letterSpacing: '0.2em',
+      }}
+    >
+      <Power size={18} />
+      Stop
+    </button>
+  )
+
   if (view.running) {
     const startedAt = view.runningSince ?? (lastStart ? new Date(lastStart.at) : null)
     const minutes =
       lastStart?.minutes ?? (view.runTime.adjustable ? runMinutes : view.runTime.minutes)
     const left = startedAt ? minutesLeft(startedAt, minutes, now) : null
+    // Nothing polls the car, so "running" stays until someone refreshes —
+    // past its run time, say what's likely rather than count on.
+    if (startedAt && left === null) {
+      return (
+        <Band
+          muted
+          kicker={`Last seen running · started ${clockTime(startedAt)}`}
+          text={
+            <>
+              It should have shut off by now{' '}
+              <span style={{ fontSize: 16 }}>· refresh to check</span>
+            </>
+          }
+          action={stopButton}
+        />
+      )
+    }
     return (
       <Band
         kicker={
@@ -420,29 +463,24 @@ function StartBar({
         text={`${mode === 'warm' ? 'Warming' : 'Cooling'} to ${target}°${
           left !== null ? ` · about ${left} min left` : ''
         }`}
-        action={
-          <button
-            type="button"
-            onClick={car.stop}
-            disabled={pending !== null}
-            style={{
-              all: 'unset',
-              cursor: 'pointer',
-              width: 170,
-              borderLeft: '1px solid #4a423b',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              ...mono,
-              fontSize: 15,
-              letterSpacing: '0.2em',
-            }}
-          >
-            <Power size={18} />
-            Stop
-          </button>
+        action={stopButton}
+      />
+    )
+  }
+
+  // The start went through but the car hasn't reported itself running yet —
+  // say so, rather than drop back to the start button as if nothing happened.
+  if (lastStart && minutesLeft(new Date(lastStart.at), lastStart.minutes, now) !== null) {
+    return (
+      <Band
+        kicker={`Started · ${clockTime(new Date(lastStart.at))}`}
+        text={
+          <>
+            The {view.shortName} took the start{' '}
+            <span style={{ fontSize: 16 }}>· waiting for the car to say it’s running</span>
+          </>
         }
+        action={stopButton}
       />
     )
   }
