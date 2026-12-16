@@ -78,12 +78,16 @@ function useRangAgo(since: number | null): string {
  * `docs/superpowers/designs/broadsheet/doorbell-alert.jsx`.
  *
  * A late-edition slip laid over the page: the dashboard keeps rendering
- * underneath behind a dim wash, and the slip sits on top, rotated a fraction of
- * a degree with an inked torn edge along its top. The mock is explicit that
+ * underneath behind a dim wash, and the slip sits on top with an inked torn
+ * edge along its top. The mock is explicit that
  * this is *not* full-bleed — the house stays visible behind it, which is what
  * makes it read as an interruption to the paper rather than as a new page.
  *
- * Two departures from the mock, both for want of data rather than taste. Its
+ * The mock also sets the slip a fraction of a degree off square. That's left
+ * out: the tablet doesn't antialias a tilt that small, so every border, button
+ * and the feed's frame came out as visible stair-steps.
+ *
+ * Two more departures from the mock, both for want of data rather than taste. Its
  * caption ("A delivery, by the look of it — parcel in both arms, van at the
  * kerb") is written commentary on the scene and nothing here can see the scene,
  * so the caption is left out entirely rather than filled with something
@@ -191,9 +195,6 @@ export function DoorbellRingModal({ isOpen, cameraUrl, onClose }: DoorbellRingMo
           background: 'var(--paper)',
           border: '1px solid var(--ink)',
           boxShadow: '0 30px 80px rgba(0,0,0,0.42), 0 2px 0 rgba(255,255,255,0.4) inset',
-          // The mock's fraction of a degree. Enough to read as a physical slip
-          // set down on the page; not enough to look like a mistake.
-          transform: 'rotate(-0.35deg)',
           display: 'flex',
           flexDirection: 'column',
           minHeight: 0,
