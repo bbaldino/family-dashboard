@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.2](https://github.com/bbaldino/family-dashboard/compare/v0.30.1...v0.30.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **doorbell:** set the stop-press slip square ([5d92848](https://github.com/bbaldino/family-dashboard/commit/5d928483325f51278a44694df0a4ecd5517b9752))
+
 ## [0.30.1](https://github.com/bbaldino/family-dashboard/compare/v0.30.0...v0.30.1) (2026-12-14)
 
 
