@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { formatFinalDate, formatNewsAge } from './formatTime'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { formatFinalDate, formatNewsAge, formatUpcomingTime } from './formatTime'
 
 // The suite pins TZ to America/Los_Angeles (`vite.config.ts`), so these
 // assertions are about a fixed zone rather than the machine's.
@@ -34,5 +34,30 @@ describe('formatNewsAge', () => {
   it('reads nothing for a missing or bad date', () => {
     expect(formatNewsAge('', now)).toBe('')
     expect(formatNewsAge('not a date', now)).toBe('')
+  })
+})
+
+describe('formatUpcomingTime', () => {
+  afterEach(() => vi.useRealTimers())
+  const at = (iso: string) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(iso))
+  }
+
+  it('says Today for a game later on the same calendar day', () => {
+    at('2026-12-16T17:00:00Z') // 9:00 AM local
+    expect(formatUpcomingTime('2026-12-17T01:15:00Z')).toBe('Today 5:15 PM')
+  })
+
+  // The bug: a game under 12 hours off read "Today" even across midnight, so
+  // an evening look at tomorrow's early kickoff called it today's.
+  it('says Tomorrow for a game after midnight, however soon', () => {
+    at('2026-12-17T06:00:00Z') // 10:00 PM local, the 16th — 11½ hours out
+    expect(formatUpcomingTime('2026-12-17T17:30:00Z')).toBe('Tomorrow 9:30 AM')
+  })
+
+  it('names the weekday further out', () => {
+    at('2026-12-16T17:00:00Z')
+    expect(formatUpcomingTime('2026-12-19T21:25:00Z')).toBe('Sat 1:25 PM')
   })
 })
