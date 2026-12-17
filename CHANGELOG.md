@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.3](https://github.com/bbaldino/family-dashboard/compare/v0.30.2...v0.30.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* **sports:** say Today only for a game on today's date ([77231ae](https://github.com/bbaldino/family-dashboard/commit/77231ae42b1264c0df492240e5f7777020e5ddf7))
+
 ## [0.30.2](https://github.com/bbaldino/family-dashboard/compare/v0.30.1...v0.30.2) (2026-12-16)
 
 
