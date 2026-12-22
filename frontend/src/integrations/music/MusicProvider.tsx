@@ -241,6 +241,7 @@ export function MusicProvider({ children }: MusicProviderProps) {
           musicIntegration.api.post('/play', {
             uri,
             radio: options?.radio,
+            shuffle: options?.shuffle,
             enqueue_mode: options?.enqueueMode,
             media_type: options?.mediaType,
             name: options?.name,

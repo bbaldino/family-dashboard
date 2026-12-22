@@ -101,7 +101,7 @@ describe('buildShelfActionGroups', () => {
     expect(groups[1].items).toEqual([])
   })
 
-  it('offers three play actions and no go-to actions for a playlist', () => {
+  it('offers a shuffle play and three more play actions, and no go-to actions, for a playlist', () => {
     const groups = buildShelfActionGroups({
       item: playlist,
       play: vi.fn(),
@@ -109,11 +109,27 @@ describe('buildShelfActionGroups', () => {
       onClose: vi.fn(),
     })
     expect(groups[0].items.map((i) => i.label)).toEqual([
+      'Shuffle play',
       'Start radio',
       'Play next',
       'Add to queue',
     ])
     expect(groups[1].items).toEqual([])
+  })
+
+  it('"Shuffle play" replaces the queue with the playlist, shuffled', () => {
+    const play = vi.fn()
+    const groups = buildShelfActionGroups({
+      item: playlist,
+      play,
+      navigate: vi.fn(),
+      onClose: vi.fn(),
+    })
+    groups[0].items[0].onSelect()
+    expect(play).toHaveBeenCalledWith(
+      playlist.uri,
+      expect.objectContaining({ shuffle: true, radio: false, enqueueMode: 'play' }),
+    )
   })
 
   it('"Start radio" plays with radio for a non-track item', () => {
@@ -139,8 +155,9 @@ describe('buildShelfActionGroups', () => {
       navigate: vi.fn(),
       onClose: vi.fn(),
     })
-    groups[0].items[1].onSelect()
-    groups[0].items[2].onSelect()
+    const select = (label: string) => groups[0].items.find((i) => i.label === label)!.onSelect()
+    select('Play next')
+    select('Add to queue')
     expect(play).toHaveBeenNthCalledWith(
       1,
       playlist.uri,
