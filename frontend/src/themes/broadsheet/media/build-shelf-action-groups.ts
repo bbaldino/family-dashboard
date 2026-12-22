@@ -21,7 +21,8 @@ import { pinGroup, type PinToggle } from './pin-group'
  * this track" (`radio: false`) is a genuinely different choice from the
  * tap's own default — it's kept. For every other type, "play it as-is" is
  * already what tapping the card does, so offering it again in the menu
- * would just repeat the tap; it's dropped. "Start radio",
+ * would just repeat the tap; it's dropped. A playlist adds "Shuffle play" —
+ * the same playlist, but not the order a tap gives it. "Start radio",
  * "Play next", and "Add to queue" are all real, distinct actions no tap can
  * reach for *any* type MA can enqueue, so all three are offered regardless
  * of media type — this is also why `ForYouShelf`'s playlists still get a
@@ -58,6 +59,7 @@ export function buildShelfActionGroups({
   }
 
   const isTrack = item.mediaType === 'track'
+  const isPlaylist = item.mediaType === 'playlist'
   const base: PlayOptions = {
     mediaType: item.mediaType,
     name: item.name,
@@ -78,6 +80,17 @@ export function buildShelfActionGroups({
                 label: 'Play track',
                 onSelect: () =>
                   run(() => play(item.uri, { ...base, radio: false, enqueueMode: 'play' })),
+              },
+            ]
+          : []),
+        ...(isPlaylist
+          ? [
+              {
+                label: 'Shuffle play',
+                onSelect: () =>
+                  run(() =>
+                    play(item.uri, { ...base, radio: false, shuffle: true, enqueueMode: 'play' }),
+                  ),
               },
             ]
           : []),

@@ -466,6 +466,45 @@ describe('MusicProvider play pending', () => {
     expect(playedUris()).toHaveLength(2)
   })
 
+  it('asks the backend to shuffle when the play is a shuffle', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({}),
+      text: () => Promise.resolve(''),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { MusicProvider, useMusic } = await freshMusicModules()
+    function ShuffleProbe() {
+      const { play } = (
+        useMusic as never as () => {
+          play: (uri: string, options?: { shuffle?: boolean }) => Promise<void>
+        }
+      )()
+      return (
+        <button type="button" onClick={() => play('library://playlist/7', { shuffle: true })}>
+          Shuffle
+        </button>
+      )
+    }
+    render(
+      wrapInQueryClient(
+        <MusicProvider>
+          <ShuffleProbe />
+        </MusicProvider>,
+      ),
+    )
+    act(() => screen.getByText('Shuffle').click())
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(
+        ([url, init]) => String(url).endsWith('/api/music/play') && init?.method === 'POST',
+      )
+      expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({
+        uri: 'library://playlist/7',
+        shuffle: true,
+      })
+    })
+  })
+
   it('refetches the queue once the play request settles', async () => {
     // A song-radio play is two MA calls: the track replaces the queue, then
     // the station is added behind it. The now-playing change from the first

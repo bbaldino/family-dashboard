@@ -5,6 +5,9 @@ export type EnqueueMode = 'play' | 'next' | 'add'
 
 export interface PlayOptions {
   radio?: boolean
+  /** Play it shuffled. A play that replaces the queue sets Music Assistant's
+   *  queue shuffle either way — on for this, off otherwise. */
+  shuffle?: boolean
   /** How MA should slot this into the queue. Default is "play" which replaces
    *  the queue and starts immediately. "next" inserts after the current track,
    *  "add" appends to the end of the queue. */

@@ -169,6 +169,16 @@ fn ma_enqueue_option(mode: Option<&str>) -> &'static str {
     }
 }
 
+/// What a play should set MA's queue shuffle to, or `None` to leave it.
+///
+/// Shuffle is a setting on the queue, not on a `play_media` call, and MA
+/// keeps it: left on after a shuffled playlist, it would scramble the next
+/// album too. So a pick that replaces the queue always sets it — on only when
+/// asked. "Play next"/"add" join the queue that's there and leave it be.
+fn queue_shuffle(option: &str, shuffle: Option<bool>) -> Option<bool> {
+    (option == "replace").then_some(shuffle == Some(true))
+}
+
 /// One MA `player_queues/play_media` call: what to enqueue, and how.
 #[derive(Debug, PartialEq)]
 struct PlayMediaCall {
@@ -323,6 +333,25 @@ pub async fn play(
         // wants to hear, so this one never reaches MA (nor Recently Played).
         if !turn.is_current() {
             return Ok(());
+        }
+        if let Some(enabled) =
+            queue_shuffle(ma_enqueue_option(req.enqueue_mode.as_deref()), req.shuffle)
+        {
+            let set = client
+                .command_void(
+                    "player_queues/shuffle",
+                    serde_json::json!({ "queue_id": queue_id, "shuffle_enabled": enabled }),
+                )
+                .await;
+            // Asked-for shuffle that didn't take is the user's request failing;
+            // failing to switch it off only risks a shuffled album, so play on.
+            match set {
+                Err(err) if enabled => return Err(err),
+                Err(err) => {
+                    tracing::warn!("turning queue shuffle off failed ({err}); playing anyway")
+                }
+                Ok(()) => {}
+            }
         }
         run_play_plan(
             plan,
@@ -778,6 +807,22 @@ pub async fn proxy_image(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fresh_pick_sets_the_queue_shuffle_either_way() {
+        assert_eq!(queue_shuffle("replace", Some(true)), Some(true));
+        // Off, not untouched: MA keeps shuffle on the queue, and an earlier
+        // shuffle play mustn't scramble the next album.
+        assert_eq!(queue_shuffle("replace", Some(false)), Some(false));
+        assert_eq!(queue_shuffle("replace", None), Some(false));
+    }
+
+    #[test]
+    fn queueing_onto_the_current_queue_leaves_its_shuffle_alone() {
+        assert_eq!(queue_shuffle("next", Some(true)), None);
+        assert_eq!(queue_shuffle("add", None), None);
+        assert_eq!(queue_shuffle("replace_next", Some(true)), None);
+    }
 
     /// Live capture, 2026-09-30: MA builds `/imageproxy` URLs on its own base
     /// address (an IP), while `music.service_url` names it `music.home`. The

@@ -12,6 +12,10 @@ pub struct PlayRequest {
     pub uri: String,
     pub queue_id: Option<String>,
     pub radio: Option<bool>,
+    /// Play it shuffled. Only a pick that replaces the queue touches MA's
+    /// shuffle setting — on when asked, off otherwise (`queue_shuffle`).
+    #[serde(default)]
+    pub shuffle: Option<bool>,
     /// MA queue enqueue option:
     ///   - `"play"` (default) — replace the queue and start immediately.
     ///   - `"next"` — keep the queue, insert this as the next track.

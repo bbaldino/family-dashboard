@@ -39,6 +39,22 @@ describe('PlaylistsShelf', () => {
     )
   })
 
+  it('plays a playlist in order on a tap of its card', () => {
+    render(<PlaylistsShelf />)
+    fireEvent.click(screen.getByText('Sunday Kitchen'))
+    expect(play.mock.calls[0][1]).not.toHaveProperty('shuffle', true)
+  })
+
+  it('shuffles a playlist from its own shuffle button', () => {
+    render(<PlaylistsShelf />)
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle Sunday Kitchen' }))
+    expect(play).toHaveBeenCalledOnce()
+    expect(play).toHaveBeenCalledWith(
+      'library://playlist/sunday-kitchen',
+      expect.objectContaining({ mediaType: 'playlist', shuffle: true, enqueueMode: 'play' }),
+    )
+  })
+
   it('renders nothing when there are no playlists', () => {
     // The standing rule against an empty heading over a blank grid.
     usePlaylists.mockReturnValue({ data: [] })
