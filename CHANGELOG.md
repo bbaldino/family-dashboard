@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/bbaldino/family-dashboard/compare/v0.30.3...v0.31.0) (2026-12-22)
+
+
+### Features
+
+* **media:** shuffle a playlist from the Media page ([a76f603](https://github.com/bbaldino/family-dashboard/commit/a76f6031a2fd71d0d45cc7daad445a06314e720c))
+
 ## [0.30.3](https://github.com/bbaldino/family-dashboard/compare/v0.30.2...v0.30.3) (2026-12-17)
 
 
